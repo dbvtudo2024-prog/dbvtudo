@@ -1621,30 +1621,41 @@ const App: React.FC = () => {
                     <ChevronRight size={14} />
                   </div>
                 </button>
-
-                {/* Botão Reportar Erro ou Sugestão (Para PC e Mobile) */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsSettingsModalOpen(false);
-                    setIsReportErrorOpen(true);
-                  }}
-                  className={`w-full mt-2 py-3 px-3.5 rounded-xl flex items-center justify-between text-xs font-bold transition-all active:scale-[0.98] cursor-pointer ${
-                    darkMode
-                      ? 'bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-200'
-                      : 'bg-amber-50/80 hover:bg-amber-100/70 border border-amber-200 text-amber-900 shadow-2xs'
-                  }`}
-                >
-                  <div className="flex items-center space-x-2.5">
-                    <AlertTriangle size={15} className="text-amber-500 shrink-0" />
-                    <span>Reportar Erro ou Sugestão</span>
-                  </div>
-                  <div className="flex items-center space-x-1 text-[10px] font-black uppercase tracking-wider text-amber-600 dark:text-amber-400">
-                    <span>Enviar</span>
-                    <ChevronRight size={14} />
-                  </div>
-                </button>
               </div>
+
+              {/* Container Separado: Reportar Erro ou Sugestão (Para PC e Mobile) */}
+              <button
+                type="button"
+                onClick={() => {
+                  setIsSettingsModalOpen(false);
+                  setIsReportErrorOpen(true);
+                }}
+                className={`w-full p-4 rounded-2xl flex items-center justify-between border transition-all text-left group active:scale-[0.98] cursor-pointer ${
+                  darkMode
+                    ? 'bg-amber-500/10 border-amber-500/25 hover:bg-amber-500/15 hover:border-amber-500/40'
+                    : 'bg-amber-50/70 border-amber-200/80 hover:bg-amber-100/70'
+                }`}
+              >
+                <div className="flex items-center space-x-3.5 min-w-0 pr-2">
+                  <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                    darkMode ? 'bg-amber-500/20 text-amber-400' : 'bg-amber-100 text-amber-600'
+                  }`}>
+                    <AlertTriangle size={18} />
+                  </div>
+                  <div className="min-w-0">
+                    <span className={`block text-sm font-bold truncate ${darkMode ? 'text-amber-200' : 'text-amber-950'}`}>
+                      Reportar Erro ou Sugestão
+                    </span>
+                    <span className={`text-[11px] block truncate ${darkMode ? 'text-amber-300/75' : 'text-amber-800/80'}`}>
+                      Relate falhas, erros de texto ou envie ideias
+                    </span>
+                  </div>
+                </div>
+                <div className="flex items-center space-x-1 text-[10px] font-black uppercase tracking-wider text-amber-500 dark:text-amber-400 shrink-0">
+                  <span>Enviar</span>
+                  <ChevronRight size={15} className="group-hover:translate-x-0.5 transition-transform" />
+                </div>
+              </button>
 
 
               {/* Separador */}
