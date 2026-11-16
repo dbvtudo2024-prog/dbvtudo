@@ -306,8 +306,8 @@ const styles = `
     color: var(--app-accent-text) !important;
   }
 
-  /* Translucidez sutil nos cards no modo escuro para deixar o brilho central e o quadriculado visíveis em todo o app */
-  html.dark[data-accent] .dark\\:bg-slate-800:not(.no-accent-override, .no-accent-override *) {
+  /* Translucidez sutil nos cards no modo escuro para deixar o brilho central e o quadriculado visíveis (mantém contraste natural dentro da folha opaca do menu Glassy) */
+  html.dark[data-accent] .dark\\:bg-slate-800:not(.no-accent-override, .no-accent-override *, .glassy-desktop-sheet *, .glassy-surface-card) {
     background-color: rgba(20, 26, 38, 0.76) !important;
     border-color: rgba(var(--app-accent-rgb, 220, 160, 72), 0.16) !important;
   }
@@ -527,7 +527,6 @@ const App: React.FC = () => {
     } catch {}
     return false;
   });
-  const [isSettingsModalOpen, setIsSettingsModalOpen] = useState<boolean>(false);
   const [showVersionHistory, setShowVersionHistory] = useState<boolean>(false);
   const [versionSearchQuery, setVersionSearchQuery] = useState<string>('');
   const [isCheckingUpdate, setIsCheckingUpdate] = useState<boolean>(false);
@@ -545,10 +544,9 @@ const App: React.FC = () => {
       }
     } catch {}
     return false;
-  }, [isGuest, currentView, isSettingsModalOpen]);
+  }, [isGuest, currentView]);
 
   const handleOpenVersionHistory = () => {
-    setIsSettingsModalOpen(false);
     setShowVersionHistory(false);
     if (!selectedClub) {
       setSelectedClub(ClubType.PATHFINDER);
@@ -661,25 +659,6 @@ const App: React.FC = () => {
     };
   }, []);
 
-  // Se por acaso a rota for 'SETTINGS', abre o modal e mantém na HOME
-  useEffect(() => {
-    if (currentView === 'SETTINGS') {
-      setIsSettingsModalOpen(true);
-      setCurrentView('HOME');
-    }
-  }, [currentView]);
-
-  // Fechar modal ao pressionar ESC
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isSettingsModalOpen) {
-        setIsSettingsModalOpen(false);
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isSettingsModalOpen]);
-
   // Manter apenas a preferência de Tema Escuro salva no dispositivo
   const [darkMode, setDarkMode] = useState<boolean>(() => {
     try {
@@ -755,7 +734,7 @@ const App: React.FC = () => {
         setNotificationsEnabled(false);
       }
     }
-  }, [currentView, isSettingsModalOpen]);
+  }, [currentView]);
 
   const handleToggleNotifications = async () => {
     if (notificationsEnabled) {
@@ -865,6 +844,23 @@ const App: React.FC = () => {
     } catch (e) {}
   };
 
+  const [navStyle, setNavStyle] = useState<'GLASSY' | 'CLASSIC'>(() => {
+    try {
+      const saved = localStorage.getItem('dbv_nav_visual_style');
+      return saved === 'CLASSIC' ? 'CLASSIC' : 'GLASSY';
+    } catch {
+      return 'GLASSY';
+    }
+  });
+
+  const handleSelectNavStyle = (style: 'GLASSY' | 'CLASSIC') => {
+    setNavStyle(style);
+    document.documentElement.setAttribute('data-nav-style', style.toLowerCase());
+    try {
+      localStorage.setItem('dbv_nav_visual_style', style);
+    } catch (e) {}
+  };
+
   const [pendingPrompt, setPendingPrompt] = useState<string | undefined>(undefined);
   const [pendingSubView, setPendingSubView] = useState<SubViewType | undefined>(undefined);
 
@@ -888,6 +884,7 @@ const App: React.FC = () => {
         localStorage.setItem('dbv_tudo_theme', 'light');
       } catch (e) {}
     }
+    document.documentElement.setAttribute('data-nav-style', navStyle.toLowerCase());
     document.documentElement.setAttribute('data-accent', activeAccentOption.id);
     document.documentElement.style.setProperty('--app-accent', activeAccentOption.hex);
     document.documentElement.style.setProperty('--app-accent-rgb', activeAccentOption.rgb);
@@ -895,7 +892,7 @@ const App: React.FC = () => {
       '--app-accent-text',
       darkMode ? activeAccentOption.textDark : activeAccentOption.textLight
     );
-  }, [darkMode, activeAccentOption]);
+  }, [darkMode, activeAccentOption, navStyle]);
 
   const lastBackTimestampRef = React.useRef<number>(0);
 
@@ -907,10 +904,6 @@ const App: React.FC = () => {
     }
     if (showVersionHistory) {
       setShowVersionHistory(false);
-      return true;
-    }
-    if (isSettingsModalOpen) {
-      setIsSettingsModalOpen(false);
       return true;
     }
 
@@ -930,8 +923,8 @@ const App: React.FC = () => {
       return true;
     }
 
-    if (currentView === 'PROFILE') {
-      setCurrentView(selectedClub ? 'CLUB_LIST' : 'HOME');
+    if (currentView === 'PROFILE' || currentView === 'SETTINGS') {
+      setCurrentView('HOME');
       return true;
     }
 
@@ -958,7 +951,6 @@ const App: React.FC = () => {
   }, [
     isSupabaseModalOpen,
     showVersionHistory,
-    isSettingsModalOpen,
     isolatedExamPin,
     currentView,
     selectedClub,
@@ -1122,8 +1114,18 @@ const App: React.FC = () => {
     if (isGuest || !savedProfile) {
       // Se estiver sem conta logada / modo visitante, leva para o LOGIN
       setCurrentView('LOGIN');
+    } else if (currentView === 'CLUB_LIST') {
+      setPendingSubView('PROFILE');
     } else {
       setCurrentView('PROFILE');
+    }
+  };
+
+  const handleOpenSettings = () => {
+    if (currentView === 'CLUB_LIST') {
+      setPendingSubView('SETTINGS');
+    } else {
+      setCurrentView('SETTINGS');
     }
   };
 
@@ -1162,6 +1164,390 @@ const App: React.FC = () => {
     setCurrentView('LOGIN');
   };
 
+  const settingsContentNode = (
+    <div className="space-y-3.5 max-w-2xl mx-auto">
+      {/* Container do Modo Escuro + Cores de Realce */}
+      <div className="glassy-surface-card p-4 rounded-[26px] border transition-all space-y-3.5 bg-slate-50 dark:bg-slate-800/80 border-slate-200/80 dark:border-slate-700/90">
+        {/* Linha Superior: Alternador de Modo Escuro */}
+        <button
+          type="button"
+          onClick={() => setDarkMode(!darkMode)}
+          className="w-full flex items-center justify-between text-left group active:scale-[0.99] transition-all cursor-pointer"
+        >
+          <div className="flex items-center space-x-3 min-w-0 pr-2">
+            <div
+              className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-colors"
+              style={{
+                backgroundColor: `rgba(${activeAccentOption.rgb}, 0.18)`,
+                color: activeAccentOption.hex
+              }}
+            >
+              {darkMode ? <Moon size={19} /> : <Sun size={19} />}
+            </div>
+            <div className="truncate">
+              <span className="block text-sm font-black truncate text-slate-800 dark:text-slate-100">
+                Modo Escuro
+              </span>
+              <span className="text-[11px] text-slate-500 dark:text-slate-400 block truncate">
+                {darkMode ? 'Tema escuro ativado' : 'Tema claro ativado'}
+              </span>
+            </div>
+          </div>
+          <div
+            className="w-11 h-6 rounded-full p-0.5 transition-colors duration-300 shrink-0"
+            style={{
+              backgroundColor: darkMode ? activeAccentOption.hex : undefined
+            }}
+          >
+            <div
+              className={`w-full h-full rounded-full flex items-center ${
+                !darkMode ? 'bg-slate-300 dark:bg-slate-700 p-0.5 -m-0.5' : ''
+              }`}
+            >
+              <div
+                className={`w-5 h-5 bg-white rounded-full shadow-sm transition-transform duration-300 ${
+                  darkMode ? 'translate-x-5' : ''
+                }`}
+              />
+            </div>
+          </div>
+        </button>
+
+        {/* Sub-container interno: Cores de Realce */}
+        <div className="rounded-2xl py-2.5 px-3 border transition-all relative overflow-hidden bg-white dark:bg-[#14161d] border-slate-200/90 dark:border-slate-700/80">
+          <div className="flex items-center space-x-1.5 mb-2">
+            <Palette
+              size={14}
+              style={{ color: activeAccentOption.hex }}
+              className="shrink-0 transition-colors duration-300"
+            />
+            <span className="text-[11px] sm:text-xs font-extrabold tracking-tight text-slate-800 dark:text-white">
+              Cores de Realce
+            </span>
+          </div>
+
+          <div className="flex items-center justify-around px-3 py-0.5">
+            {ACCENT_COLOR_OPTIONS.map((option) => {
+              const isSelected = accentColor === option.id;
+              return (
+                <button
+                  key={option.id}
+                  type="button"
+                  onClick={() => handleSelectAccentColor(option.id)}
+                  title={option.label}
+                  aria-label={`Cor de realce ${option.label}`}
+                  className={`w-6 h-6 rounded-full flex items-center justify-center transition-all duration-300 cursor-pointer relative shrink-0 ${
+                    isSelected ? 'scale-110' : 'hover:scale-105 opacity-90 hover:opacity-100 active:scale-95'
+                  }`}
+                  style={{
+                    width: '24px',
+                    height: '24px',
+                    minWidth: '24px',
+                    minHeight: '24px',
+                    backgroundColor: option.hex,
+                    boxShadow: isSelected
+                      ? darkMode
+                        ? `0 0 0 2px rgba(255, 255, 255, 0.95), 0 0 10px 2px rgba(${option.rgb}, 0.65)`
+                        : `0 0 0 2px #ffffff, 0 0 0 3.5px rgba(${option.rgb}, 0.75), 0 2px 6px rgba(${option.rgb}, 0.35)`
+                      : '0 1px 3px rgba(0, 0, 0, 0.25)'
+                  }}
+                >
+                  {isSelected && (
+                    <Check size={12} strokeWidth={3} className="text-white drop-shadow-xs" />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      {/* Botão Notificações */}
+      <div className="grid grid-cols-1 gap-3">
+        <button 
+          onClick={handleToggleNotifications}
+          className="glassy-surface-card p-3.5 rounded-2xl flex items-center justify-between border transition-all text-left group active:scale-[0.98] bg-slate-50 dark:bg-slate-800/80 border-slate-200/80 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 cursor-pointer"
+        >
+          <div className="flex items-center space-x-2.5 min-w-0 pr-2">
+            <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
+              notificationsEnabled ? 'bg-indigo-500/20 text-indigo-500 dark:text-indigo-400' : 'bg-slate-200 dark:bg-slate-700 text-slate-400'
+            }`}>
+              {notificationsEnabled ? <Bell size={18} /> : <BellOff size={18} />}
+            </div>
+            <div className="truncate">
+              <span className="block text-xs sm:text-sm font-bold truncate text-slate-800 dark:text-slate-100">
+                Notificações
+              </span>
+              <span className={`text-[10px] font-medium block truncate ${
+                notificationsEnabled ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-400'
+              }`}>
+                {notificationsEnabled ? 'Ativadas' : 'Desativadas'}
+              </span>
+            </div>
+          </div>
+          <div className={`w-10 h-5 sm:w-11 sm:h-5.5 rounded-full p-0.5 transition-colors duration-300 shrink-0 ${
+            notificationsEnabled ? 'bg-indigo-500' : 'bg-slate-300 dark:bg-slate-700'
+          }`}>
+            <div className={`w-4 h-4 sm:w-4.5 sm:h-4.5 bg-white rounded-full shadow-sm transition-transform duration-300 ${
+              notificationsEnabled ? 'translate-x-5 sm:translate-x-5.5' : ''
+            }`} />
+          </div>
+        </button>
+      </div>
+
+      {notificationStatusMsg && (
+        <div className="text-xs px-4 py-2.5 rounded-xl text-center animate-slide-up transition-all bg-indigo-50 dark:bg-slate-800 text-indigo-900 dark:text-indigo-300 border border-indigo-100 dark:border-slate-700">
+          {notificationStatusMsg}
+        </div>
+      )}
+
+      {/* Seletor de Estilo do Menu (Glassy vs. Clássico) */}
+      <div className="glassy-surface-card p-4 rounded-2xl border transition-all space-y-3 bg-slate-50 dark:bg-slate-800/80 border-slate-200/80 dark:border-slate-700">
+        <div className="flex items-center space-x-3">
+          <div
+            className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+              navStyle === 'GLASSY'
+                ? 'bg-indigo-500/20 text-indigo-500 dark:text-indigo-400'
+                : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
+            }`}
+          >
+            <Layers size={18} />
+          </div>
+          <div className="min-w-0">
+            <span className="block text-sm font-bold text-slate-800 dark:text-slate-100">
+              Visual do Menu
+            </span>
+            <span className="text-[11px] text-slate-500 dark:text-slate-400 block truncate">
+              Escolha o estilo da barra lateral (PC) e navegação (Celular)
+            </span>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2 p-1 rounded-xl border bg-white dark:bg-slate-900/70 border-slate-200/80 dark:border-slate-700/80">
+          <button
+            type="button"
+            onClick={() => handleSelectNavStyle('GLASSY')}
+            className={`py-2 px-3 rounded-lg text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+              navStyle === 'GLASSY'
+                ? 'bg-indigo-600 text-white shadow-sm'
+                : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white'
+            }`}
+          >
+            <span>Glassy</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => handleSelectNavStyle('CLASSIC')}
+            className={`py-2 px-3 rounded-lg text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+              navStyle === 'CLASSIC'
+                ? 'bg-indigo-600 text-white shadow-sm'
+                : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white'
+            }`}
+          >
+            <span>Clássico</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Botão Fixar Menu Lateral (Exclusivo para PC / Desktop) */}
+      <button 
+        onClick={handleTogglePinSidebar}
+        className="glassy-surface-card hidden md:flex w-full p-4 rounded-2xl items-center justify-between border transition-all text-left group active:scale-[0.98] bg-slate-50 dark:bg-slate-800/80 border-slate-200/80 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 cursor-pointer"
+      >
+        <div className="flex items-center space-x-3.5">
+          <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
+            pinSidebar ? 'bg-indigo-500/20 text-indigo-500 dark:text-indigo-400' : 'bg-slate-200 dark:bg-slate-700 text-slate-400'
+          }`}>
+            <PanelLeft size={18} />
+          </div>
+          <div>
+            <span className="block text-sm font-bold text-slate-800 dark:text-slate-100">
+              Fixar Menu Lateral
+            </span>
+            <span className="text-[11px] text-slate-500 dark:text-slate-400">
+              {pinSidebar ? 'Menu fixo sempre aberto no computador' : 'Menu retrátil (abre ao clicar e fecha ao clicar fora)'}
+            </span>
+          </div>
+        </div>
+        <div className={`w-12 h-6 rounded-full p-0.5 transition-colors duration-300 shrink-0 ${
+          pinSidebar ? 'bg-indigo-500' : 'bg-slate-300 dark:bg-slate-700'
+        }`}>
+          <div className={`w-5 h-5 bg-white rounded-full shadow-sm transition-transform duration-300 ${
+            pinSidebar ? 'translate-x-6' : ''
+          }`} />
+        </div>
+      </button>
+
+      {/* Seção de Versão do Aplicativo */}
+      <div className="glassy-surface-card rounded-2xl border p-4 transition-all bg-slate-50 dark:bg-slate-800/60 border-slate-200/80 dark:border-slate-700/80">
+        <div className="flex items-start justify-between gap-2 mb-2.5">
+          <div className="flex items-center space-x-3">
+            <div className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 bg-indigo-100 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400">
+              <Sparkles size={18} />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-bold text-slate-800 dark:text-slate-100">
+                  Versão do App
+                </span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-100 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
+                  v{APP_VERSION}
+                </span>
+              </div>
+              <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                {APP_BUILD_DATE}
+              </span>
+            </div>
+          </div>
+
+          <button
+            onClick={handleManualCheckUpdate}
+            disabled={isCheckingUpdate}
+            className="glassy-pill-chip p-2 rounded-xl bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-300 transition-all active:scale-95 shrink-0 cursor-pointer"
+            title="Verificar se há atualizações"
+          >
+            <RefreshCw size={15} className={isCheckingUpdate ? "animate-spin text-indigo-500" : ""} />
+          </button>
+        </div>
+
+        {updateCheckMessage && (
+          <div className={`mb-3 text-[11px] font-medium p-2.5 rounded-xl flex items-center gap-2 animate-fade-in ${
+            updateCheckMessage.includes('recuperando') || updateCheckMessage.includes('encontrada')
+              ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20'
+              : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
+          }`}>
+            <CheckCircle2 size={14} className="shrink-0" />
+            <span>{updateCheckMessage}</span>
+          </div>
+        )}
+
+        {/* Botão de Atualizar Aplicativo Imediatamente */}
+        <button
+          type="button"
+          onClick={async () => {
+            setIsCheckingUpdate(true);
+            setUpdateCheckMessage('Limpando dados antigos e atualizando...');
+            try {
+              if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+                navigator.serviceWorker.controller.postMessage({ type: 'SKIP_WAITING' });
+              }
+              if ('caches' in window && window.caches) {
+                const keys = await window.caches.keys();
+                await Promise.all(keys.map((k) => window.caches.delete(k)));
+              }
+            } catch {}
+            setTimeout(() => {
+              window.location.reload();
+            }, 600);
+          }}
+          disabled={isCheckingUpdate}
+          className="glassy-gradient-card w-full mb-3 py-2.5 px-3 rounded-xl bg-gradient-to-r from-indigo-600 to-indigo-700 hover:from-indigo-500 hover:to-indigo-600 text-white font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-md shadow-indigo-600/20 active:scale-98 transition-all cursor-pointer disabled:opacity-70"
+        >
+          <RefreshCw size={14} className={isCheckingUpdate ? "animate-spin" : ""} />
+          <span>Atualizar Aplicativo Agora</span>
+        </button>
+
+        {/* Botão para Abrir a Página Completa de Histórico de Versões */}
+        <button
+          onClick={handleOpenVersionHistory}
+          className="glassy-pill-chip w-full py-3 px-3.5 rounded-xl flex items-center justify-between text-xs font-bold transition-all active:scale-[0.98] cursor-pointer bg-white dark:bg-indigo-600/20 hover:bg-indigo-50/60 dark:hover:bg-indigo-600/30 border border-slate-200/90 dark:border-indigo-500/30 text-slate-800 dark:text-indigo-200 shadow-2xs"
+        >
+          <div className="flex items-center space-x-2.5">
+            <History size={15} className="text-indigo-500 shrink-0" />
+            <span>Histórico de Versões & Modificações</span>
+          </div>
+          <div className="flex items-center space-x-1 text-[10px] font-black uppercase tracking-wider text-indigo-500 dark:text-indigo-400">
+            <span>Ver Página</span>
+            <ChevronRight size={14} />
+          </div>
+        </button>
+      </div>
+
+      {/* Container Separado: Reportar Erro ou Sugestão (Para PC e Mobile) */}
+      <button
+        type="button"
+        onClick={() => setIsReportErrorOpen(true)}
+        className="w-full p-4 rounded-2xl flex items-center justify-between border transition-all text-left group active:scale-[0.98] cursor-pointer bg-amber-50/70 dark:bg-amber-500/10 border-amber-200/80 dark:border-amber-500/25 hover:bg-amber-100/70 dark:hover:bg-amber-500/15 dark:hover:border-amber-500/40"
+      >
+        <div className="flex items-center space-x-3.5 min-w-0 pr-2">
+          <div className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 bg-amber-100 dark:bg-amber-500/20 text-amber-600 dark:text-amber-400">
+            <AlertTriangle size={18} />
+          </div>
+          <div className="min-w-0">
+            <span className="block text-sm font-bold truncate text-amber-950 dark:text-amber-200">
+              Reportar Erro ou Sugestão
+            </span>
+            <span className="text-[11px] block truncate text-amber-800/80 dark:text-amber-300/75">
+              Relate falhas, erros de texto ou envie ideias
+            </span>
+          </div>
+        </div>
+        <div className="flex items-center space-x-1 text-[10px] font-black uppercase tracking-wider text-amber-500 dark:text-amber-400 shrink-0">
+          <span>Enviar</span>
+          <ChevronRight size={15} className="group-hover:translate-x-0.5 transition-transform" />
+        </div>
+      </button>
+
+      {/* Separador */}
+      <div className="pt-1">
+        <div className="h-px w-full bg-slate-200/70 dark:bg-slate-800" />
+      </div>
+
+      {/* Botão Fazer Login (se estiver sem login) ou Sair da Conta (se estiver logado) */}
+      {isUserLoggedIn ? (
+        <button 
+          onClick={handleLogout}
+          className="w-full p-4 rounded-2xl flex items-center justify-between border transition-all text-left active:scale-[0.98] cursor-pointer bg-red-50/70 dark:bg-red-500/10 border-red-100 dark:border-red-500/20 hover:bg-red-50 dark:hover:bg-red-500/15 text-red-600 dark:text-red-300"
+        >
+          <div className="flex items-center space-x-3.5">
+            <div className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 bg-red-100 dark:bg-red-500/20 text-red-600 dark:text-red-400">
+              <LogOut size={18} />
+            </div>
+            <div>
+              <span className="block text-sm font-bold">
+                Sair da Conta
+              </span>
+              <span className="text-[11px] opacity-75">
+                Desconectar usuário deste dispositivo
+              </span>
+            </div>
+          </div>
+          <ChevronLeft className="rotate-180 opacity-50" size={18} />
+        </button>
+      ) : (
+        <button 
+          onClick={() => {
+            setIsGuest(false);
+            setCurrentView('LOGIN');
+          }}
+          className="w-full p-4 rounded-2xl flex items-center justify-between border transition-all text-left active:scale-[0.98] cursor-pointer bg-emerald-50/80 dark:bg-emerald-500/15 border-emerald-200/80 dark:border-emerald-500/30 hover:bg-emerald-100/70 dark:hover:bg-emerald-500/20 text-[#004d40] dark:text-emerald-300"
+        >
+          <div className="flex items-center space-x-3.5">
+            <div className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 bg-emerald-100 dark:bg-emerald-500/20 text-[#004d40] dark:text-emerald-400">
+              <LogIn size={18} />
+            </div>
+            <div>
+              <span className="block text-sm font-bold">
+                Fazer Login
+              </span>
+              <span className="text-[11px] opacity-75">
+                Entrar na sua conta ou criar cadastro
+              </span>
+            </div>
+          </div>
+          <ChevronLeft className="rotate-180 opacity-50" size={18} />
+        </button>
+      )}
+
+      {/* Identificação de Rodapé */}
+      <div className="text-center pt-2 pb-1">
+        <p className="text-[10px] font-bold text-slate-400 dark:text-slate-400 uppercase tracking-widest">
+          DBV Tudo • v{APP_VERSION} (2024 - 2026)
+        </p>
+      </div>
+    </div>
+  );
+
   const renderContent = () => {
     if (isolatedExamPin !== null) {
       return (
@@ -1190,15 +1576,18 @@ const App: React.FC = () => {
       case 'HOME':
         return <Home 
           onSelectClub={navigateToClub} 
-          onOpenSettings={() => setIsSettingsModalOpen(true)} 
+          onOpenSettings={handleOpenSettings} 
           onOpenProfile={handleOpenProfile}
           isGuest={isGuest}
+          navStyle={navStyle}
+          activePanel="HOME"
         />;
       case 'CLUB_LIST':
         return (
           <ClubManagement 
             club={selectedClub || ClubType.PATHFINDER} 
             pinSidebar={pinSidebar}
+            navStyle={navStyle}
             onTogglePinSidebar={handleTogglePinSidebar}
             onBack={() => {
               if (activeSubView) {
@@ -1209,7 +1598,9 @@ const App: React.FC = () => {
             }}
             onSwitchClub={(club) => setSelectedClub(club)}
             onOpenProfile={handleOpenProfile}
-            onOpenSettings={() => setIsSettingsModalOpen(true)}
+            onOpenSettings={handleOpenSettings}
+            onLogout={handleLogout}
+            settingsNode={settingsContentNode}
             isGuest={isGuest}
             initialSubView={pendingSubView || activeSubView}
             onSubViewChange={(sub) => {
@@ -1224,33 +1615,53 @@ const App: React.FC = () => {
         );
       case 'PROFILE':
         return (
-          <Profile 
-            club={selectedClub || ClubType.PATHFINDER} 
-            onBack={(newClub) => {
-              if (newClub) setSelectedClub(newClub);
-              setCurrentView('CLUB_LIST');
-            }} 
-            onLogout={handleLogout}
-            onOpenAdmin={() => {
-              if (!selectedClub) setSelectedClub(ClubType.PATHFINDER);
-              setPendingSubView('BIBLE_ADMIN');
-              setCurrentView('CLUB_LIST');
-            }}
+          <Home
+            onSelectClub={navigateToClub}
+            onOpenSettings={handleOpenSettings}
+            onOpenProfile={handleOpenProfile}
+            isGuest={isGuest}
+            navStyle={navStyle}
+            activePanel="PROFILE"
+            onClosePanel={() => setCurrentView('HOME')}
+            profileNode={
+              <Profile 
+                club={selectedClub || ClubType.PATHFINDER} 
+                onBack={(newClub) => {
+                  if (newClub) setSelectedClub(newClub);
+                  setCurrentView('HOME');
+                }} 
+                onLogout={handleLogout}
+                onOpenSettings={handleOpenSettings}
+                onOpenAdmin={() => {
+                  if (!selectedClub) setSelectedClub(ClubType.PATHFINDER);
+                  setPendingSubView('BIBLE_ADMIN');
+                  setCurrentView('CLUB_LIST');
+                }}
+              />
+            }
           />
         );
       case 'SETTINGS':
-        return <Home 
-          onSelectClub={navigateToClub} 
-          onOpenSettings={() => setIsSettingsModalOpen(true)} 
-          onOpenProfile={handleOpenProfile} 
-          isGuest={isGuest} 
-        />;
+        return (
+          <Home
+            onSelectClub={navigateToClub}
+            onOpenSettings={handleOpenSettings}
+            onOpenProfile={handleOpenProfile}
+            isGuest={isGuest}
+            navStyle={navStyle}
+            activePanel="SETTINGS"
+            onClosePanel={() => setCurrentView('HOME')}
+            settingsNode={settingsContentNode}
+          />
+        );
       default:
         return <Home 
           onSelectClub={navigateToClub} 
-          onOpenSettings={() => setIsSettingsModalOpen(true)} 
-          onOpenProfile={handleOpenProfile} 
-          isGuest={isGuest} 
+          onOpenSettings={handleOpenSettings} 
+          onOpenProfile={handleOpenProfile}
+          isGuest={isGuest}
+          navStyle={navStyle}
+          activePanel="HOME"
         />;
     }
   };
@@ -1301,440 +1712,6 @@ const App: React.FC = () => {
           </p>
         </footer>
       </div>
-
-      {/* Modal de Ajustes */}
-      {isSettingsModalOpen && (
-        <div 
-          className="fixed inset-0 z-[300] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 sm:p-6 animate-fade-in"
-          onClick={() => setIsSettingsModalOpen(false)}
-        >
-          <div 
-            className="w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-[32px] shadow-2xl overflow-hidden flex flex-col max-h-[92vh] landscape:max-h-[88vh] animate-scale-up transition-colors duration-300"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Header do Modal */}
-            <div className="p-6 pb-4 flex items-center justify-between border-b border-slate-100 dark:border-slate-800/80 shrink-0">
-              <div className="flex items-center space-x-3">
-                <div className="w-10 h-10 rounded-2xl bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-100 dark:border-indigo-900/50 flex items-center justify-center text-indigo-600 dark:text-indigo-400 shrink-0">
-                  <Settings size={20} />
-                </div>
-                <div>
-                  <h2 className="text-xl font-black text-slate-800 dark:text-white leading-tight">
-                    Ajustes
-                  </h2>
-                  <p className="text-xs text-slate-400 dark:text-slate-400 font-medium mt-0.5">
-                    Personalize sua experiência
-                  </p>
-                </div>
-              </div>
-              <button 
-                onClick={() => setIsSettingsModalOpen(false)}
-                className="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-white transition-all active:scale-90"
-                title="Fechar"
-                aria-label="Fechar"
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            {/* Corpo do Modal com Opções */}
-            <div className="p-6 space-y-3.5 overflow-y-auto scrollbar-hide flex-1">
-              {/* Container do Modo Escuro + Cores de Realce (idêntico à referência visual) */}
-              <div
-                className={`p-4 rounded-[26px] border transition-all space-y-3.5 ${
-                  darkMode
-                    ? 'bg-slate-800/80 border-slate-700/90'
-                    : 'bg-slate-50 border-slate-200/80'
-                }`}
-              >
-                {/* Linha Superior: Alternador de Modo Escuro */}
-                <button
-                  type="button"
-                  onClick={() => setDarkMode(!darkMode)}
-                  className="w-full flex items-center justify-between text-left group active:scale-[0.99] transition-all cursor-pointer"
-                >
-                  <div className="flex items-center space-x-3 min-w-0 pr-2">
-                    <div
-                      className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-colors"
-                      style={{
-                        backgroundColor: `rgba(${activeAccentOption.rgb}, 0.18)`,
-                        color: activeAccentOption.hex
-                      }}
-                    >
-                      {darkMode ? <Moon size={19} /> : <Sun size={19} />}
-                    </div>
-                    <div className="truncate">
-                      <span className={`block text-sm font-black truncate ${darkMode ? 'text-slate-100' : 'text-slate-800'}`}>
-                        Modo Escuro
-                      </span>
-                      <span className="text-[11px] text-slate-400 dark:text-slate-400 block truncate">
-                        {darkMode ? 'Tema escuro ativado' : 'Tema claro ativado'}
-                      </span>
-                    </div>
-                  </div>
-                  <div
-                    className="w-11 h-6 rounded-full p-0.5 transition-colors duration-300 shrink-0"
-                    style={{
-                      backgroundColor: darkMode ? activeAccentOption.hex : undefined
-                    }}
-                  >
-                    <div
-                      className={`w-full h-full rounded-full flex items-center ${
-                        !darkMode ? 'bg-slate-300 dark:bg-slate-700 p-0.5 -m-0.5' : ''
-                      }`}
-                    >
-                      <div
-                        className={`w-5 h-5 bg-white rounded-full shadow-sm transition-transform duration-300 ${
-                          darkMode ? 'translate-x-5' : ''
-                        }`}
-                      />
-                    </div>
-                  </div>
-                </button>
-
-                {/* Sub-container interno: Cores de Realce */}
-                <div
-                  className="rounded-2xl py-2.5 px-3 border transition-all relative overflow-hidden"
-                  style={{
-                    backgroundColor: darkMode ? '#14161d' : '#ffffff',
-                    backgroundImage: darkMode
-                      ? `radial-gradient(circle at 18% 50%, rgba(${activeAccentOption.rgb}, 0.20) 0%, rgba(${activeAccentOption.rgb}, 0.05) 48%, transparent 80%)`
-                      : `radial-gradient(circle at 18% 50%, rgba(${activeAccentOption.rgb}, 0.16) 0%, rgba(${activeAccentOption.rgb}, 0.04) 50%, transparent 85%)`,
-                    borderColor: darkMode
-                      ? `rgba(${activeAccentOption.rgb}, 0.28)`
-                      : `rgba(${activeAccentOption.rgb}, 0.32)`
-                  }}
-                >
-                  <div className="flex items-center space-x-1.5 mb-2">
-                    <Palette
-                      size={14}
-                      style={{ color: activeAccentOption.hex }}
-                      className="shrink-0 transition-colors duration-300"
-                    />
-                    <span className={`text-[11px] sm:text-xs font-extrabold tracking-tight ${darkMode ? 'text-white' : 'text-slate-800'}`}>
-                      Cores de Realce
-                    </span>
-                  </div>
-
-                  <div className="flex items-center justify-around px-3 py-0.5">
-                    {ACCENT_COLOR_OPTIONS.map((option) => {
-                      const isSelected = accentColor === option.id;
-                      return (
-                        <button
-                          key={option.id}
-                          type="button"
-                          onClick={() => handleSelectAccentColor(option.id)}
-                          title={option.label}
-                          aria-label={`Cor de realce ${option.label}`}
-                          className={`w-6 h-6 rounded-full flex items-center justify-center transition-all duration-300 cursor-pointer relative shrink-0 ${
-                            isSelected ? 'scale-110' : 'hover:scale-105 opacity-90 hover:opacity-100 active:scale-95'
-                          }`}
-                          style={{
-                            width: '24px',
-                            height: '24px',
-                            minWidth: '24px',
-                            minHeight: '24px',
-                            backgroundColor: option.hex,
-                            boxShadow: isSelected
-                              ? darkMode
-                                ? `0 0 0 2px rgba(255, 255, 255, 0.95), 0 0 10px 2px rgba(${option.rgb}, 0.65)`
-                                : `0 0 0 2px #ffffff, 0 0 0 3.5px rgba(${option.rgb}, 0.75), 0 2px 6px rgba(${option.rgb}, 0.35)`
-                              : '0 1px 3px rgba(0, 0, 0, 0.25)'
-                          }}
-                        >
-                          {isSelected && (
-                            <Check size={12} strokeWidth={3} className="text-white drop-shadow-xs" />
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
-
-              {/* Botão Notificações */}
-              <div className="grid grid-cols-1 gap-3">
-                <button 
-                  onClick={handleToggleNotifications}
-                  className={`p-3.5 rounded-2xl flex items-center justify-between border transition-all text-left group active:scale-[0.98] ${
-                    darkMode 
-                      ? 'bg-slate-800/80 border-slate-700 hover:border-slate-600' 
-                      : 'bg-slate-50 border-slate-200/80 hover:border-slate-300'
-                  }`}
-                >
-                  <div className="flex items-center space-x-2.5 min-w-0 pr-2">
-                    <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
-                      notificationsEnabled ? 'bg-indigo-500/20 text-indigo-400' : 'bg-slate-200 dark:bg-slate-700 text-slate-400'
-                    }`}>
-                      {notificationsEnabled ? <Bell size={18} /> : <BellOff size={18} />}
-                    </div>
-                    <div className="truncate">
-                      <span className={`block text-xs sm:text-sm font-bold truncate ${darkMode ? 'text-slate-100' : 'text-slate-800'}`}>
-                        Notificações
-                      </span>
-                      <span className={`text-[10px] font-medium block truncate ${
-                        notificationsEnabled ? (darkMode ? 'text-indigo-400' : 'text-indigo-600') : 'text-slate-400'
-                      }`}>
-                        {notificationsEnabled ? 'Ativadas' : 'Desativadas'}
-                      </span>
-                    </div>
-                  </div>
-                  <div className={`w-10 h-5 sm:w-11 sm:h-5.5 rounded-full p-0.5 transition-colors duration-300 shrink-0 ${
-                    notificationsEnabled ? 'bg-indigo-500' : (darkMode ? 'bg-slate-700' : 'bg-slate-300')
-                  }`}>
-                    <div className={`w-4 h-4 sm:w-4.5 sm:h-4.5 bg-white rounded-full shadow-sm transition-transform duration-300 ${
-                      notificationsEnabled ? 'translate-x-5 sm:translate-x-5.5' : ''
-                    }`} />
-                  </div>
-                </button>
-              </div>
-
-              {notificationStatusMsg && (
-                <div className={`text-xs px-4 py-2.5 rounded-xl text-center animate-slide-up transition-all ${
-                  darkMode ? 'bg-slate-800 text-indigo-300 border border-slate-700' : 'bg-indigo-50 text-indigo-900 border border-indigo-100'
-                }`}>
-                  {notificationStatusMsg}
-                </div>
-              )}
-
-              {/* Botão Fixar Menu Lateral (Exclusivo para PC / Desktop) */}
-              <button 
-                onClick={handleTogglePinSidebar}
-                className={`hidden md:flex w-full p-4 rounded-2xl items-center justify-between border transition-all text-left group active:scale-[0.98] ${
-                  darkMode 
-                    ? 'bg-slate-800/80 border-slate-700 hover:border-slate-600' 
-                    : 'bg-slate-50 border-slate-200/80 hover:border-slate-300'
-                }`}
-              >
-                <div className="flex items-center space-x-3.5">
-                  <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
-                    pinSidebar ? 'bg-indigo-500/20 text-indigo-400' : 'bg-slate-200 dark:bg-slate-700 text-slate-400'
-                  }`}>
-                    <PanelLeft size={18} />
-                  </div>
-                  <div>
-                    <span className={`block text-sm font-bold ${darkMode ? 'text-slate-100' : 'text-slate-800'}`}>
-                      Fixar Menu Lateral
-                    </span>
-                    <span className="text-[11px] text-slate-400 dark:text-slate-400">
-                      {pinSidebar ? 'Menu fixo sempre aberto no computador' : 'Menu retrátil (abre ao clicar e fecha ao clicar fora)'}
-                    </span>
-                  </div>
-                </div>
-                <div className={`w-12 h-6 rounded-full p-0.5 transition-colors duration-300 shrink-0 ${
-                  pinSidebar ? 'bg-indigo-500' : (darkMode ? 'bg-slate-700' : 'bg-slate-300')
-                }`}>
-                  <div className={`w-5 h-5 bg-white rounded-full shadow-sm transition-transform duration-300 ${
-                    pinSidebar ? 'translate-x-6' : ''
-                  }`} />
-                </div>
-              </button>
-
-              {/* Seção de Versão do Aplicativo */}
-              <div className={`rounded-2xl border p-4 transition-all ${
-                darkMode ? 'bg-slate-800/60 border-slate-700/80' : 'bg-slate-50 border-slate-200/80'
-              }`}>
-                <div className="flex items-start justify-between gap-2 mb-2.5">
-                  <div className="flex items-center space-x-3">
-                    <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
-                      darkMode ? 'bg-indigo-500/20 text-indigo-400' : 'bg-indigo-100 text-indigo-600'
-                    }`}>
-                      <Sparkles size={18} />
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className={`text-sm font-bold ${darkMode ? 'text-slate-100' : 'text-slate-800'}`}>
-                          Versão do App
-                        </span>
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-100 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
-                          v{APP_VERSION}
-                        </span>
-                      </div>
-                      <span className="text-[11px] text-slate-400 dark:text-slate-400">
-                        {APP_BUILD_DATE}
-                      </span>
-                    </div>
-                  </div>
-
-                  <button
-                    onClick={handleManualCheckUpdate}
-                    disabled={isCheckingUpdate}
-                    className="p-2 rounded-xl bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-300 transition-all active:scale-95 shrink-0"
-                    title="Verificar se há atualizações"
-                  >
-                    <RefreshCw size={15} className={isCheckingUpdate ? "animate-spin text-indigo-500" : ""} />
-                  </button>
-                </div>
-
-                {updateCheckMessage && (
-                  <div className={`mb-3 text-[11px] font-medium p-2.5 rounded-xl flex items-center gap-2 animate-fade-in ${
-                    updateCheckMessage.includes('recuperando') || updateCheckMessage.includes('encontrada')
-                      ? 'bg-amber-500/10 text-amber-500 border border-amber-500/20'
-                      : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
-                  }`}>
-                    <CheckCircle2 size={14} className="shrink-0" />
-                    <span>{updateCheckMessage}</span>
-                  </div>
-                )}
-
-                {/* Botão de Atualizar Aplicativo Imediatamente */}
-                <button
-                  type="button"
-                  onClick={async () => {
-                    setIsCheckingUpdate(true);
-                    setUpdateCheckMessage('Limpando dados antigos e atualizando...');
-                    try {
-                      if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
-                        navigator.serviceWorker.controller.postMessage({ type: 'SKIP_WAITING' });
-                      }
-                      if ('caches' in window && window.caches) {
-                        const keys = await window.caches.keys();
-                        await Promise.all(keys.map((k) => window.caches.delete(k)));
-                      }
-                    } catch {}
-                    setTimeout(() => {
-                      window.location.reload();
-                    }, 600);
-                  }}
-                  disabled={isCheckingUpdate}
-                  className="w-full mb-3 py-2.5 px-3 rounded-xl bg-gradient-to-r from-indigo-600 to-indigo-700 hover:from-indigo-500 hover:to-indigo-600 text-white font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-md shadow-indigo-600/20 active:scale-98 transition-all cursor-pointer disabled:opacity-70"
-                >
-                  <RefreshCw size={14} className={isCheckingUpdate ? "animate-spin" : ""} />
-                  <span>Atualizar Aplicativo Agora</span>
-                </button>
-
-                {/* Botão para Abrir a Página Completa de Histórico de Versões */}
-                <button
-                  onClick={handleOpenVersionHistory}
-                  className={`w-full py-3 px-3.5 rounded-xl flex items-center justify-between text-xs font-bold transition-all active:scale-[0.98] cursor-pointer ${
-                    darkMode 
-                      ? 'bg-indigo-600/20 hover:bg-indigo-600/30 border border-indigo-500/30 text-indigo-200' 
-                      : 'bg-white hover:bg-indigo-50/60 border border-slate-200/90 text-slate-800 shadow-2xs'
-                  }`}
-                >
-                  <div className="flex items-center space-x-2.5">
-                    <History size={15} className="text-indigo-500 shrink-0" />
-                    <span>Histórico de Versões & Modificações</span>
-                  </div>
-                  <div className="flex items-center space-x-1 text-[10px] font-black uppercase tracking-wider text-indigo-500 dark:text-indigo-400">
-                    <span>Ver Página</span>
-                    <ChevronRight size={14} />
-                  </div>
-                </button>
-              </div>
-
-              {/* Container Separado: Reportar Erro ou Sugestão (Para PC e Mobile) */}
-              <button
-                type="button"
-                onClick={() => {
-                  setIsSettingsModalOpen(false);
-                  setIsReportErrorOpen(true);
-                }}
-                className={`w-full p-4 rounded-2xl flex items-center justify-between border transition-all text-left group active:scale-[0.98] cursor-pointer ${
-                  darkMode
-                    ? 'bg-amber-500/10 border-amber-500/25 hover:bg-amber-500/15 hover:border-amber-500/40'
-                    : 'bg-amber-50/70 border-amber-200/80 hover:bg-amber-100/70'
-                }`}
-              >
-                <div className="flex items-center space-x-3.5 min-w-0 pr-2">
-                  <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
-                    darkMode ? 'bg-amber-500/20 text-amber-400' : 'bg-amber-100 text-amber-600'
-                  }`}>
-                    <AlertTriangle size={18} />
-                  </div>
-                  <div className="min-w-0">
-                    <span className={`block text-sm font-bold truncate ${darkMode ? 'text-amber-200' : 'text-amber-950'}`}>
-                      Reportar Erro ou Sugestão
-                    </span>
-                    <span className={`text-[11px] block truncate ${darkMode ? 'text-amber-300/75' : 'text-amber-800/80'}`}>
-                      Relate falhas, erros de texto ou envie ideias
-                    </span>
-                  </div>
-                </div>
-                <div className="flex items-center space-x-1 text-[10px] font-black uppercase tracking-wider text-amber-500 dark:text-amber-400 shrink-0">
-                  <span>Enviar</span>
-                  <ChevronRight size={15} className="group-hover:translate-x-0.5 transition-transform" />
-                </div>
-              </button>
-
-
-              {/* Separador */}
-              <div className="pt-1">
-                <div className="h-px w-full bg-slate-100 dark:bg-slate-800" />
-              </div>
-
-              {/* Botão Fazer Login (se estiver sem login) ou Sair da Conta (se estiver logado) */}
-              {isUserLoggedIn ? (
-                <button 
-                  onClick={() => {
-                    setIsSettingsModalOpen(false);
-                    handleLogout();
-                  }}
-                  className={`w-full p-4 rounded-2xl flex items-center justify-between border transition-all text-left active:scale-[0.98] ${
-                    darkMode 
-                      ? 'bg-red-500/10 border-red-500/20 hover:bg-red-500/15 text-red-300' 
-                      : 'bg-red-50/70 border-red-100 hover:bg-red-50 text-red-600'
-                  }`}
-                >
-                  <div className="flex items-center space-x-3.5">
-                    <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
-                      darkMode ? 'bg-red-500/20 text-red-400' : 'bg-red-100 text-red-600'
-                    }`}>
-                      <LogOut size={18} />
-                    </div>
-                    <div>
-                      <span className="block text-sm font-bold">
-                        Sair da Conta
-                      </span>
-                      <span className="text-[11px] opacity-75">
-                        Desconectar usuário deste dispositivo
-                      </span>
-                    </div>
-                  </div>
-                  <ChevronLeft className="rotate-180 opacity-50" size={18} />
-                </button>
-              ) : (
-                <button 
-                  onClick={() => {
-                    setIsSettingsModalOpen(false);
-                    setIsGuest(false);
-                    setCurrentView('LOGIN');
-                  }}
-                  className={`w-full p-4 rounded-2xl flex items-center justify-between border transition-all text-left active:scale-[0.98] ${
-                    darkMode 
-                      ? 'bg-emerald-500/15 border-emerald-500/30 hover:bg-emerald-500/20 text-emerald-300' 
-                      : 'bg-emerald-50/80 border-emerald-200/80 hover:bg-emerald-100/70 text-[#004d40]'
-                  }`}
-                >
-                  <div className="flex items-center space-x-3.5">
-                    <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
-                      darkMode ? 'bg-emerald-500/20 text-emerald-400' : 'bg-emerald-100 text-[#004d40]'
-                    }`}>
-                      <LogIn size={18} />
-                    </div>
-                    <div>
-                      <span className="block text-sm font-bold">
-                        Fazer Login
-                      </span>
-                      <span className="text-[11px] opacity-75">
-                        Entrar na sua conta ou criar cadastro
-                      </span>
-                    </div>
-                  </div>
-                  <ChevronLeft className="rotate-180 opacity-50" size={18} />
-                </button>
-              )}
-
-              {/* Identificação de Rodapé do Modal */}
-              <div className="text-center pt-2 pb-1">
-                <p className="text-[10px] font-bold text-slate-400 dark:text-slate-400 uppercase tracking-widest">
-                  DBV Tudo • v{APP_VERSION} (2024 - 2026)
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Modal Reportar Erro ou Sugestão */}
       <ReportErrorModal

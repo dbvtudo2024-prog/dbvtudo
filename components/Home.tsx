@@ -1,7 +1,7 @@
 import React from 'react';
 import { ClubType } from '../types';
 import { PathfinderLogo, AdventurerLogo, PROFILE_KEY } from '../constants';
-import { Settings, Sparkles, User } from 'lucide-react';
+import { ChevronLeft, Settings, Sparkles, User } from 'lucide-react';
 import { APP_VERSION } from '../versionConfig';
 
 interface HomeProps {
@@ -9,9 +9,25 @@ interface HomeProps {
   onOpenSettings: () => void;
   onOpenProfile: () => void;
   isGuest?: boolean;
+  navStyle?: 'GLASSY' | 'CLASSIC';
+  activePanel?: 'HOME' | 'PROFILE' | 'SETTINGS';
+  profileNode?: React.ReactNode;
+  settingsNode?: React.ReactNode;
+  onClosePanel?: () => void;
 }
 
-const Home: React.FC<HomeProps> = ({ onSelectClub, onOpenSettings, onOpenProfile, isGuest = false }) => {
+const Home: React.FC<HomeProps> = ({
+  onSelectClub,
+  onOpenSettings,
+  onOpenProfile,
+  isGuest = false,
+  navStyle = 'GLASSY',
+  activePanel = 'HOME',
+  profileNode,
+  settingsNode,
+  onClosePanel
+}) => {
+  const isGlassyNav = navStyle !== 'CLASSIC';
   const [userAvatar, setUserAvatar] = React.useState<string | null>(null);
   const [isLoggedIn, setIsLoggedIn] = React.useState<boolean>(false);
   const [isLogoWobbling, setIsLogoWobbling] = React.useState<boolean>(false);
@@ -84,21 +100,43 @@ const Home: React.FC<HomeProps> = ({ onSelectClub, onOpenSettings, onOpenProfile
 
   return (
     <div className="flex h-full w-full overflow-hidden bg-transparent transition-colors duration-500">
-      {/* Menu Lateral exclusivo para PC (desktop/notebook): apenas foto de perfil no topo e ajustes + versão e ano embaixo */}
-      <aside className="hidden md:flex flex-col justify-between items-center w-20 lg:w-22 py-6 px-3 bg-white/70 dark:bg-slate-900/65 backdrop-blur-xl border-r border-slate-200/70 dark:border-slate-800/80 shrink-0 z-30 select-none">
-        {/* Topo do Menu Lateral: Apenas a Foto de Perfil */}
+      {/* Menu Lateral exclusivo para PC (desktop/notebook) */}
+      <aside className={
+        isGlassyNav
+          ? 'hidden md:flex flex-col justify-between items-center w-[84px] lg:w-[90px] my-3 ml-3 py-5 px-3 rounded-[28px] glassy-sidebar-shell shrink-0 z-30 select-none relative overflow-hidden'
+          : 'hidden md:flex flex-col justify-between items-center w-20 lg:w-22 py-6 px-3 bg-white/70 dark:bg-slate-900/65 backdrop-blur-xl border-r border-slate-200/70 dark:border-slate-800/80 shrink-0 z-30 select-none'
+      }>
+        {/* Topo do Menu Lateral: Foto de Perfil */}
         <div className="flex flex-col items-center">
           <div className="relative">
             <button
-              onClick={onOpenProfile}
+              onClick={() => {
+                if (activePanel === 'PROFILE' && onClosePanel) {
+                  onClosePanel();
+                } else {
+                  onOpenProfile();
+                }
+              }}
               title={isLoggedIn ? "Meu Perfil" : "Fazer Login"}
               aria-label={isLoggedIn ? "Meu Perfil" : "Fazer Login"}
-              className="w-12 h-12 lg:w-13 lg:h-13 rounded-full overflow-hidden ring-2 ring-indigo-500/20 hover:ring-indigo-500/70 shadow-sm flex items-center justify-center bg-slate-200 dark:bg-slate-700 text-slate-400 active:scale-95 transition-all group"
+              className={
+                isGlassyNav
+                  ? `w-12 h-12 lg:w-13 lg:h-13 rounded-2xl overflow-hidden flex items-center justify-center active:scale-95 transition-all group cursor-pointer ${
+                      activePanel === 'PROFILE'
+                        ? 'bg-white text-slate-900 ring-2 ring-indigo-500/60 shadow-lg'
+                        : 'glassy-nav-pill text-slate-600 dark:text-slate-200'
+                    }`
+                  : `w-12 h-12 lg:w-13 lg:h-13 rounded-full overflow-hidden ring-2 shadow-sm flex items-center justify-center bg-slate-200 dark:bg-slate-700 text-slate-400 active:scale-95 transition-all group ${
+                      activePanel === 'PROFILE'
+                        ? 'ring-indigo-500'
+                        : 'ring-indigo-500/20 hover:ring-indigo-500/70'
+                    }`
+              }
             >
               {userAvatar ? (
                 <img src={userAvatar} className="w-full h-full object-cover" alt="Perfil" />
               ) : (
-                <User size={22} className="text-slate-400 dark:text-slate-300" />
+                <User size={22} className={isGlassyNav ? 'text-slate-600 dark:text-slate-200' : 'text-slate-400 dark:text-slate-300'} />
               )}
             </button>
             {isLoggedIn && (
@@ -111,21 +149,39 @@ const Home: React.FC<HomeProps> = ({ onSelectClub, onOpenSettings, onOpenProfile
         </div>
 
         {/* Rodapé do Menu Lateral: Ajustes em baixo + Versão do App e Ano */}
-        <div className="flex flex-col items-center w-full pt-4 border-t border-slate-200/60 dark:border-slate-800/80">
+        <div className={`flex flex-col items-center w-full pt-4 border-t ${isGlassyNav ? 'border-slate-900/10 dark:border-white/10' : 'border-slate-200/60 dark:border-slate-800/80'}`}>
           <button
-            onClick={onOpenSettings}
+            onClick={() => {
+              if (activePanel === 'SETTINGS' && onClosePanel) {
+                onClosePanel();
+              } else {
+                onOpenSettings();
+              }
+            }}
             title="Ajustes"
             aria-label="Ajustes"
-            className="w-11 h-11 flex items-center justify-center rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition-all active:scale-95 group shadow-xs"
+            className={
+              isGlassyNav
+                ? `w-11 h-11 flex items-center justify-center rounded-[15px] transition-all active:scale-95 group cursor-pointer ${
+                    activePanel === 'SETTINGS'
+                      ? 'bg-white text-indigo-600 shadow-lg ring-2 ring-indigo-500/40'
+                      : 'glassy-nav-pill text-slate-700 dark:text-slate-100'
+                  }`
+                : `w-11 h-11 flex items-center justify-center rounded-xl transition-all active:scale-95 group shadow-xs ${
+                    activePanel === 'SETTINGS'
+                      ? 'bg-indigo-600 text-white'
+                      : 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300'
+                  }`
+            }
           >
             <Settings size={18} className="group-hover:rotate-45 transition-transform duration-300" />
           </button>
 
-          <div className="flex flex-col items-center text-center mt-3 select-none text-slate-400 dark:text-slate-500 leading-tight">
-            <span className="app-accent-text text-[10px] font-black tracking-wider text-slate-500 dark:text-slate-400">
+          <div className={`flex flex-col items-center text-center mt-3 select-none leading-tight ${isGlassyNav ? 'text-slate-500 dark:text-slate-400' : 'text-slate-400 dark:text-slate-500'}`}>
+            <span className={`app-accent-text text-[10px] font-black tracking-wider tabular-nums ${isGlassyNav ? 'text-slate-700 dark:text-slate-200' : 'text-slate-500 dark:text-slate-400'}`}>
               v{APP_VERSION}
             </span>
-            <span className="text-[8px] font-extrabold uppercase tracking-wider mt-0.5">
+            <span className="text-[8px] font-extrabold uppercase tracking-wider mt-0.5 tabular-nums">
               2024 - 2026
             </span>
           </div>
@@ -133,33 +189,98 @@ const Home: React.FC<HomeProps> = ({ onSelectClub, onOpenSettings, onOpenProfile
       </aside>
 
       {/* Área Principal de Conteúdo */}
+      {activePanel === 'PROFILE' && profileNode ? (
+        <div className="flex flex-col flex-1 h-full overflow-hidden min-w-0">
+          {profileNode}
+        </div>
+      ) : activePanel === 'SETTINGS' && settingsNode ? (
+        <div className="flex flex-col flex-1 h-full overflow-hidden min-w-0">
+          <div className="px-4 sm:px-6 md:px-10 pt-3 sm:pt-4 pb-2 flex items-center justify-between shrink-0">
+            <button
+              type="button"
+              onClick={onClosePanel}
+              className={`w-11 h-11 rounded-2xl active:scale-90 transition-all flex items-center justify-center cursor-pointer ${
+                isGlassyNav
+                  ? 'glassy-header-btn text-slate-700 dark:text-slate-100'
+                  : 'bg-white dark:bg-slate-800 shadow-sm text-slate-600 dark:text-slate-200 border border-slate-100 dark:border-slate-700'
+              }`}
+              title="Voltar"
+              aria-label="Voltar"
+            >
+              <ChevronLeft size={22} strokeWidth={2.5} />
+            </button>
+            <div className="text-center flex-1 px-3">
+              <h2 className="font-black text-slate-800 dark:text-white text-base sm:text-lg md:text-xl tracking-tight uppercase leading-none">
+                Ajustes
+              </h2>
+              <p className="text-[10px] sm:text-[11px] font-black text-indigo-600 dark:text-indigo-400 uppercase tracking-[0.2em] mt-1">
+                Preferências do Aplicativo
+              </p>
+            </div>
+            <div className="w-11 h-11 shrink-0" />
+          </div>
+          <div className="flex-1 overflow-y-auto scrollbar-hide px-4 sm:px-6 md:px-10 pb-8 pt-2">
+            {settingsNode}
+          </div>
+        </div>
+      ) : (
       <div 
         ref={homeScrollRef}
         onScroll={handleHomeScroll}
         className="flex flex-col flex-1 h-full overflow-y-auto scrollbar-hide min-w-0"
       >
         {/* Top Header Móvel (visível apenas em telas menores / mobile) */}
-        <header className="md:hidden sticky top-0 z-20 w-full bg-white/70 dark:bg-slate-900/70 backdrop-blur-md py-2 px-4 shrink-0 transition-colors border-b border-slate-200/40 dark:border-slate-800/40">
-          <div className="w-full flex justify-between items-center">
-            <button 
-              onClick={onOpenSettings} 
-              title="Configurações"
-              aria-label="Configurações"
-              className="p-2.5 bg-white/90 dark:bg-slate-800/90 backdrop-blur-md rounded-2xl shadow-sm border border-slate-200/80 dark:border-slate-700 text-slate-500 dark:text-slate-300 hover:text-slate-800 dark:hover:text-white active:scale-90 transition-all shrink-0"
-            >
-              <Settings size={20} />
-            </button>
+        {isGlassyNav ? (
+          <header className="md:hidden sticky top-2 z-20 mx-3.5 mt-2 rounded-[22px] glassy-mobile-dock py-2 px-3 shrink-0 transition-all">
+            <div className="w-full flex justify-between items-center">
+              <button 
+                onClick={onOpenSettings} 
+                title="Configurações"
+                aria-label="Configurações"
+                className="w-11 h-11 rounded-[15px] glassy-nav-pill text-slate-700 dark:text-slate-100 flex items-center justify-center active:scale-90 transition-all shrink-0 cursor-pointer"
+              >
+                <Settings size={20} />
+              </button>
 
-            <button 
-              onClick={onOpenProfile} 
-              title="Perfil"
-              aria-label="Perfil"
-              className="w-10 h-10 bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200/80 dark:border-slate-700 flex items-center justify-center text-slate-500 dark:text-slate-300 hover:text-slate-800 dark:hover:text-white overflow-hidden active:scale-90 transition-all shrink-0"
-            >
-              {userAvatar ? <img src={userAvatar} className="w-full h-full object-cover" alt="Perfil" /> : <User size={20} />}
-            </button>
-          </div>
-        </header>
+              <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/60 dark:bg-white/10 border border-white/70 dark:border-white/15">
+                <span className="text-[10px] font-black uppercase tracking-[0.22em] text-slate-700 dark:text-white/90">
+                  DBV Tudo
+                </span>
+              </div>
+
+              <button 
+                onClick={onOpenProfile} 
+                title="Perfil"
+                aria-label="Perfil"
+                className="w-11 h-11 rounded-[15px] glassy-nav-pill flex items-center justify-center text-slate-700 dark:text-slate-100 overflow-hidden active:scale-90 transition-all shrink-0 cursor-pointer"
+              >
+                {userAvatar ? <img src={userAvatar} className="w-full h-full object-cover" alt="Perfil" /> : <User size={20} />}
+              </button>
+            </div>
+          </header>
+        ) : (
+          <header className="md:hidden sticky top-0 z-20 w-full bg-white/70 dark:bg-slate-900/70 backdrop-blur-md py-2 px-4 shrink-0 transition-colors border-b border-slate-200/40 dark:border-slate-800/40">
+            <div className="w-full flex justify-between items-center">
+              <button 
+                onClick={onOpenSettings} 
+                title="Configurações"
+                aria-label="Configurações"
+                className="p-2.5 bg-white/90 dark:bg-slate-800/90 backdrop-blur-md rounded-2xl shadow-sm border border-slate-200/80 dark:border-slate-700 text-slate-500 dark:text-slate-300 hover:text-slate-800 dark:hover:text-white active:scale-90 transition-all shrink-0"
+              >
+                <Settings size={20} />
+              </button>
+
+              <button 
+                onClick={onOpenProfile} 
+                title="Perfil"
+                aria-label="Perfil"
+                className="w-10 h-10 bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200/80 dark:border-slate-700 flex items-center justify-center text-slate-500 dark:text-slate-300 hover:text-slate-800 dark:hover:text-white overflow-hidden active:scale-90 transition-all shrink-0"
+              >
+                {userAvatar ? <img src={userAvatar} className="w-full h-full object-cover" alt="Perfil" /> : <User size={20} />}
+              </button>
+            </div>
+          </header>
+        )}
 
         {/* Conteúdo Central no Corpo: No celular posicionado mais para cima; no PC centralizado */}
         <main className="flex-1 flex items-start md:items-center justify-center px-4 sm:px-8 lg:px-12 pt-5 pb-4 sm:py-8 md:py-10 max-w-6xl mx-auto w-full">
@@ -237,7 +358,7 @@ const Home: React.FC<HomeProps> = ({ onSelectClub, onOpenSettings, onOpenProfile
                 {/* Card Desbravadores - Borda Vermelha + Luz Sutil Giratória */}
                 <button 
                   onClick={() => onSelectClub(ClubType.PATHFINDER)}
-                  className="w-full group relative bg-white dark:bg-slate-800 p-5 sm:p-6 min-h-[110px] sm:min-h-[125px] rounded-[28px] sm:rounded-[32px] shadow-[0_10px_30px_rgba(220,55,27,0.06)] border border-[#dc371b]/30 flex items-center justify-center active:scale-[0.98] transition-all overflow-hidden hover:border-[#dc371b]/70 hover:shadow-[0_12px_35px_rgba(220,55,27,0.15)]"
+                  className={`w-full group relative bg-white dark:bg-slate-800 p-5 sm:p-6 min-h-[110px] sm:min-h-[125px] rounded-[28px] sm:rounded-[32px] shadow-[0_10px_30px_rgba(220,55,27,0.06)] border border-[#dc371b]/30 flex items-center justify-center active:scale-[0.98] transition-all overflow-hidden hover:border-[#dc371b]/70 hover:shadow-[0_12px_35px_rgba(220,55,27,0.15)] ${isGlassyNav ? 'glassy-surface-card' : ''}`}
                 >
                   {/* Luz sutil girando em volta do botão (Vermelho Desbravadores + Dourado, alternando rápido e devagar) */}
                   <span className="ministry-orbit-ring" aria-hidden="true">
@@ -276,7 +397,7 @@ const Home: React.FC<HomeProps> = ({ onSelectClub, onOpenSettings, onOpenProfile
                 {/* Card Aventureiros - Borda Vinho + Luz Sutil Giratória */}
                 <button 
                   onClick={() => onSelectClub(ClubType.ADVENTURER)}
-                  className="w-full group relative bg-white dark:bg-slate-800 p-5 sm:p-6 min-h-[110px] sm:min-h-[125px] rounded-[28px] sm:rounded-[32px] shadow-[0_10px_30px_rgba(128,0,0,0.06)] border border-[#800000]/30 flex items-center justify-center active:scale-[0.98] transition-all overflow-hidden hover:border-[#800000]/70 hover:shadow-[0_12px_35px_rgba(128,0,0,0.15)]"
+                  className={`w-full group relative bg-white dark:bg-slate-800 p-5 sm:p-6 min-h-[110px] sm:min-h-[125px] rounded-[28px] sm:rounded-[32px] shadow-[0_10px_30px_rgba(128,0,0,0.06)] border border-[#800000]/30 flex items-center justify-center active:scale-[0.98] transition-all overflow-hidden hover:border-[#800000]/70 hover:shadow-[0_12px_35px_rgba(128,0,0,0.15)] ${isGlassyNav ? 'glassy-surface-card' : ''}`}
                 >
                   {/* Luz sutil girando em volta do botão (Vinho Aventureiros + Dourado, alternando rápido e devagar) */}
                   <span className="ministry-orbit-ring" aria-hidden="true">
@@ -320,6 +441,7 @@ const Home: React.FC<HomeProps> = ({ onSelectClub, onOpenSettings, onOpenProfile
         {/* Espaço inferior de respiro */}
         <div className="pb-4 sm:pb-6 shrink-0"></div>
       </div>
+      )}
     </div>
   );
 };

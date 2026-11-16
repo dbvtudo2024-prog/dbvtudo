@@ -34,7 +34,7 @@ import {
   getAchievementThemeColor,
   renderCertificateToCanvas
 } from '../services/materialsService';
-import { calculateAge } from './Profile';
+import Profile, { calculateAge } from './Profile';
 import { MASTERY_RULES } from '../masteryRules';
 import { APP_VERSION, APP_BUILD_DATE, VERSION_HISTORY } from '../versionConfig';
 import { generateSpecialtyPowerPoint, parseAndNormalizeRequirements, isRequirementSubItem, generateDidacticAnswersWithGemini } from '../services/presentationService';
@@ -2011,7 +2011,7 @@ export type SubViewType =
   | 'BIBLE' | 'BIBLE_BOOKS' | 'BIBLE_CHAPTERS' | 'BIBLE_VERSES' | 'BIBLE_MARKED_VERSES' | 'BIBLE_MORE' | 'BIBLE_DICTIONARY' | 'BIBLE_NOTES' | 'BIBLE_SETTINGS' | 'BIBLE_ADMIN' | 'BIBLE_ADMIN_ADD' | 'BIBLE_DEVOTIONAL_LIST' | 'BIBLE_DEVOTIONAL_VIEW' 
   | 'FAIXA' | 'MANAGEMENT' | 'IDEALS_ANTHEM' | 'IDEALS' | 'ANTHEM' | 'CULTURE_ADMIN' | 'CULTURE_ADMIN_MENU' | 'HISTORY_LIST' | 'HISTORY_DETAIL' | 'UNIFORMS' | 'EMBLEMS' | 'CAMPING' | 'FORMULARIOS' | 'MATERIALS' | 'PDF_VIEWER' | 'LIBRARY_BOOKS_MENU' 
   | 'VIDEOS' | 'VIDEO_ADMIN' | 'FORM_ADMIN' | 'VIDEO_PLAYER' | 'LINKS_ADMIN' | 'ACHIEVEMENTS_ADMIN' | 'TRUNFOS' | 'TRUNFOS_ADMIN' | 'WEB_VIEWER' | 'FAIXA_ADMIN' | 'FIELD_TRAINING' | 'QUIZ' | 'LIVE_EXAM' | 'UNIT_CORNER' | 'FIELD_MANUAL' | 'ORDEM_UNIDA' | 'VERSION_HISTORY'
-  | 'CERTIFICADOS_GENERATOR' | 'SPECIALTY_ADMIN';
+  | 'CERTIFICADOS_GENERATOR' | 'SPECIALTY_ADMIN' | 'PROFILE' | 'SETTINGS';
 
 interface OfficialClassEmblemItem {
   name: string;
@@ -2054,11 +2054,14 @@ const OFFICIAL_CLASSES_EMBLEMS_LIST: OfficialClassEmblemItem[] = [
 interface ClubManagementProps {
   club: ClubType;
   pinSidebar?: boolean;
+  navStyle?: 'GLASSY' | 'CLASSIC';
   onTogglePinSidebar?: () => void;
   onBack: () => void;
   onSwitchClub: (club: ClubType) => void;
   onOpenProfile?: () => void;
   onOpenSettings?: () => void;
+  onLogout?: () => void;
+  settingsNode?: React.ReactNode;
   isGuest?: boolean;
   initialSubView?: SubViewType;
   onSubViewChange?: (view: any) => void;
@@ -2068,17 +2071,22 @@ interface ClubManagementProps {
 const ClubManagement: React.FC<ClubManagementProps> = ({ 
   club, 
   pinSidebar, 
+  navStyle = 'GLASSY',
   onTogglePinSidebar, 
   onBack, 
   onSwitchClub, 
   onOpenProfile, 
   onOpenSettings, 
+  onLogout,
+  settingsNode,
   isGuest, 
   initialSubView, 
   onSubViewChange, 
   onClearSubView 
 }) => {
+  const isGlassyNav = navStyle !== 'CLASSIC';
   const [activeSubView, setActiveSubView] = useState<SubViewType>(initialSubView || 'MAIN');
+  const preSpecialSubViewRef = useRef<SubViewType>('MAIN');
   const [classes, setClasses] = useState<ClubClass[]>([]);
   const [selectedClass, setSelectedClass] = useState<ClubClass | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -2488,6 +2496,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
   const [selectedCultureDetail, setSelectedCultureDetail] = useState<CulturaItem | null>(null);
 
   const [trunfos, setTrunfos] = useState<Trunfo[]>([]);
+  const [brokenTrunfoImages, setBrokenTrunfoImages] = useState<Record<string, boolean>>({});
   const [selectedTrunfoModal, setSelectedTrunfoModal] = useState<Trunfo | null>(null);
   const [isTrunfoImageZoomed, setIsTrunfoImageZoomed] = useState(false);
   const [editingTrunfoId, setEditingTrunfoId] = useState<number | null>(null);
@@ -3628,6 +3637,28 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
     }
   };
 
+  const openProfileInContent = () => {
+    if (!isUserLoggedIn) {
+      onOpenProfile?.();
+      return;
+    }
+    if (activeSubView !== 'PROFILE' && activeSubView !== 'SETTINGS') {
+      preSpecialSubViewRef.current = activeSubView;
+    }
+    setActiveSubView('PROFILE');
+  };
+
+  const openSettingsInContent = () => {
+    if (settingsNode) {
+      if (activeSubView !== 'PROFILE' && activeSubView !== 'SETTINGS') {
+        preSpecialSubViewRef.current = activeSubView;
+      }
+      setActiveSubView('SETTINGS');
+    } else {
+      onOpenSettings?.();
+    }
+  };
+
   const handleMinistryButtonClick = (targetClub: ClubType) => {
     if (club === targetClub) {
       if (activeSubView !== 'MAIN') {
@@ -3637,6 +3668,9 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
         scrollContainerRef.current.scrollTo({ top: 0, behavior: 'smooth' });
       }
     } else {
+      if (activeSubView === 'PROFILE' || activeSubView === 'SETTINGS') {
+        setActiveSubView('MAIN');
+      }
       onSwitchClub(targetClub);
     }
   };
@@ -10806,13 +10840,15 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
               >
                 {/* Miniatura com botão de ampliar imagem */}
                 <div className="relative w-24 h-24 sm:w-28 sm:h-28 bg-slate-50 dark:bg-slate-900 rounded-2xl flex items-center justify-center overflow-hidden p-2 mb-3 border border-slate-100 dark:border-slate-800/60 group-hover:scale-105 transition-transform">
-                  {item.imagem ? (
+                  {item.imagem && !brokenTrunfoImages[`${item.id}_${item.imagem}`] ? (
                     <>
                       <img 
                         src={getImageUrl(item.imagem)} 
                         alt={item.titulo}
                         className="w-full h-full object-contain drop-shadow-sm"
                         loading="lazy"
+                        referrerPolicy="no-referrer"
+                        onError={() => setBrokenTrunfoImages(prev => ({ ...prev, [`${item.id}_${item.imagem}`]: true }))}
                       />
                       <button
                         type="button"
@@ -14143,7 +14179,13 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
   };
 
   return (
-    <div className="flex flex-row h-full w-full bg-transparent animate-slide-in overflow-hidden relative transition-colors duration-500">
+    <div
+      className={`flex flex-row animate-slide-in overflow-hidden relative transition-colors duration-500 ${
+        isGlassyNav && isSidebarOpen
+          ? 'h-full w-full bg-transparent glassy-desktop-frame'
+          : 'h-full w-full bg-transparent'
+      }`}
+    >
       {/* MENU LATERAL ESQUERDO PARA PC (MD+) */}
       <aside 
         ref={sidebarRef}
@@ -14152,421 +14194,933 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
             setIsSidebarOpen(true);
           }
         }}
-        className={`hidden md:flex flex-col h-full bg-white/80 dark:bg-slate-900/75 backdrop-blur-xl border-r border-slate-200/80 dark:border-slate-800 shrink-0 z-30 select-none shadow-sm transition-all duration-300 ease-in-out justify-between overflow-y-auto scrollbar-hide relative ${
-          isSidebarOpen 
-            ? activeSubView === 'LIVE_EXAM' && hasActiveLiveExamRoom
-              ? 'w-72 lg:w-80 p-5 lg:p-6 cursor-default'
-              : 'w-64 lg:w-72 p-5 lg:p-6 cursor-default' 
-            : 'w-[78px] lg:w-[84px] px-2.5 py-4 cursor-pointer'
-        }`}
+        className={
+          isGlassyNav
+            ? isSidebarOpen
+              ? `hidden md:flex flex-col h-full shrink-0 z-30 select-none transition-all duration-300 ease-in-out justify-between overflow-hidden relative cursor-default ${
+                  activeSubView === 'LIVE_EXAM' && hasActiveLiveExamRoom
+                    ? 'w-[264px] lg:w-[282px]'
+                    : 'w-[238px] lg:w-[254px]'
+                }`
+              : 'hidden md:flex flex-col h-[calc(100%-1.5rem)] my-3 ml-3 rounded-[28px] glassy-sidebar-shell shrink-0 z-30 select-none transition-all duration-300 ease-in-out justify-between overflow-hidden relative w-[84px] lg:w-[88px] px-2.5 py-4 cursor-pointer'
+            : `hidden md:flex flex-col h-full bg-white/80 dark:bg-slate-900/75 backdrop-blur-xl border-r border-slate-200/80 dark:border-slate-800 shrink-0 z-30 select-none shadow-sm transition-all duration-300 ease-in-out justify-between overflow-y-auto scrollbar-hide relative ${
+                isSidebarOpen 
+                  ? activeSubView === 'LIVE_EXAM' && hasActiveLiveExamRoom
+                    ? 'w-72 lg:w-80 p-5 lg:p-6 cursor-default'
+                    : 'w-64 lg:w-72 p-5 lg:p-6 cursor-default' 
+                  : 'w-[78px] lg:w-[84px] px-2.5 py-4 cursor-pointer'
+              }`
+        }
         title={!isSidebarOpen ? "Clique em qualquer lugar para expandir o menu" : undefined}
       >
-        {isSidebarOpen ? (
+        {!isGlassyNav ? (
+          <>
+            {isSidebarOpen ? (
+              <div className="flex flex-col animate-fade-in" onClick={(e) => e.stopPropagation()}>
+                {/* 1. Topo do Menu: Logo do App Limpa e Direta */}
+                <div 
+                  onClick={() => {
+                    triggerLogoWobble();
+                    onBack();
+                  }}
+                  className="w-full flex flex-col items-center text-center cursor-pointer group transition-transform duration-300 py-1 select-none"
+                  title="DBV Tudo - Ir para Início"
+                >
+                  <div 
+                    onAnimationEnd={() => setIsLogoWobbling(false)}
+                    className={`relative w-20 h-20 lg:w-22 lg:h-22 flex items-center justify-center transform group-hover:scale-105 transition-transform duration-300 animate-float-sm ${
+                      isLogoWobbling ? 'animate-logo-wobble' : ''
+                    }`}
+                  >
+                    <div
+                      className={`absolute inset-1 rounded-full app-logo-click-glow blur-xl pointer-events-none transition-all duration-500 ${
+                        isLogoWobbling ? 'opacity-100 scale-115' : 'opacity-0 scale-90 group-hover:opacity-55 group-hover:scale-105'
+                      }`}
+                    />
+                    <img 
+                      src="https://qfpyjavbncijowjvznkg.supabase.co/storage/v1/object/public/App%20DBV%20Tudo/logo%20app.PNG" 
+                      alt="Logo DBV Tudo" 
+                      draggable={false}
+                      className="relative w-full h-full object-contain drop-shadow-md group-hover:drop-shadow-lg transition-all select-none"
+                    />
+                    <div className="app-logo-sheen-mask app-logo-sheen-mask-sm" aria-hidden="true" />
+                  </div>
+                  <h1 className="mt-2 font-black text-slate-800 dark:text-white text-lg lg:text-xl tracking-tight uppercase leading-none">
+                    DBV Tudo
+                  </h1>
+                  <span className="text-[9px] lg:text-[10px] font-black text-indigo-600 dark:text-indigo-400 uppercase tracking-[0.25em] mt-1">
+                    Gestão Digital
+                  </span>
+                </div>
+
+                {/* 2. Foto de Perfil */}
+                <div className="mt-4 w-full">
+                  <button
+                    onClick={openProfileInContent}
+                    className="w-full p-3 rounded-2xl bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/60 dark:hover:bg-slate-800 border border-slate-200/70 dark:border-slate-700/60 flex items-center space-x-3.5 transition-all group active:scale-[0.98] shadow-sm hover:shadow text-left"
+                    title="Acessar Perfil"
+                  >
+                    <div className="relative shrink-0">
+                      <div className="w-13 h-13 lg:w-14 lg:h-14 rounded-full overflow-hidden ring-2 ring-indigo-500/30 dark:ring-indigo-400/30 shadow-sm flex items-center justify-center bg-slate-200 dark:bg-slate-700 text-slate-400 group-hover:ring-indigo-500 transition-all">
+                        {userAvatar ? (
+                          <img src={userAvatar} alt="Foto de Perfil" className="w-full h-full object-cover" />
+                        ) : (
+                          <User size={26} className="text-slate-400 dark:text-slate-300" />
+                        )}
+                      </div>
+                      {isUserLoggedIn && (
+                        <div className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-emerald-500 border-2 border-white dark:border-slate-800 flex items-center justify-center shadow-xs" title="Conectado">
+                          <div className="w-1.5 h-1.5 rounded-full bg-white" />
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="flex-1 min-w-0">
+                      <span className="block font-black text-xs lg:text-sm text-slate-800 dark:text-white truncate group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
+                        {userProfile?.nome || (!isUserLoggedIn ? 'Visitante' : 'Meu Perfil')}
+                      </span>
+                      <span className="block text-[9px] lg:text-[10px] font-bold text-slate-400 dark:text-slate-400 uppercase tracking-wider truncate mt-0.5">
+                        {userProfile?.funçao || (isPathfinder ? 'Desbravador' : 'Aventureiro')}
+                      </span>
+                      <span className="inline-flex items-center text-[8px] font-black text-indigo-500 dark:text-indigo-400 uppercase tracking-widest mt-1">
+                        {isUserLoggedIn ? 'Ver Perfil →' : 'Fazer Login →'}
+                      </span>
+                    </div>
+                  </button>
+                </div>
+
+                <div className="my-5 h-[1px] w-full bg-slate-200/70 dark:bg-slate-800/80" />
+
+                {/* 3. Navegação Clássica */}
+                <nav className="w-full space-y-2.5">
+                  <div className="px-1 text-[9px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-[0.2em] mb-2">
+                    Menu Principal
+                  </div>
+
+                  <button
+                    onClick={() => onBack()}
+                    className="w-full relative overflow-hidden flex items-center px-5 py-4 rounded-2xl font-black text-xs lg:text-sm uppercase tracking-wider transition-all text-left group active:scale-[0.98] bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/60 dark:border-slate-700/60"
+                    title="Voltar para a página inicial"
+                  >
+                    <div className="absolute -right-2 -bottom-2 opacity-15 dark:opacity-15 pointer-events-none group-hover:scale-125 transition-transform duration-700">
+                      <HomeIcon className="w-16 h-16 stroke-[1.75]" />
+                    </div>
+                    <span className="relative z-10 truncate">Início</span>
+                  </button>
+
+                  <button
+                    onClick={() => handleMinistryButtonClick(ClubType.PATHFINDER)}
+                    className={`w-full relative overflow-hidden flex items-center px-5 py-4 rounded-2xl font-black text-xs lg:text-sm uppercase tracking-wider transition-all text-left group active:scale-[0.98] ${
+                      isPathfinder
+                        ? 'bg-[#dc371b] text-white shadow-lg shadow-red-600/35 border border-red-400/35 scale-[1.02]'
+                        : 'bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/60 dark:border-slate-700/60'
+                    }`}
+                    title="Área de Desbravadores"
+                  >
+                    {isPathfinder && (
+                      <span className="ministry-orbit-ring" aria-hidden="true">
+                        <span className="ministry-orbit-spinner ministry-orbit-dbv-active" />
+                      </span>
+                    )}
+                    <div className={`absolute -right-2 -bottom-2 grayscale pointer-events-none group-hover:scale-125 transition-transform duration-700 ${
+                      isPathfinder ? 'opacity-25' : 'opacity-15 dark:opacity-15'
+                    }`}>
+                      <img 
+                        src="https://qfpyjavbncijowjvznkg.supabase.co/storage/v1/object/public/App%20DBV%20Tudo/Desbravadores.png" 
+                        alt="" 
+                        className="w-16 h-16 object-contain"
+                      />
+                    </div>
+                    <span className="relative z-10 truncate">Desbravadores</span>
+                  </button>
+
+                  <button
+                    onClick={() => handleMinistryButtonClick(ClubType.ADVENTURER)}
+                    className={`w-full relative overflow-hidden flex items-center px-5 py-4 rounded-2xl font-black text-xs lg:text-sm uppercase tracking-wider transition-all text-left group active:scale-[0.98] ${
+                      !isPathfinder
+                        ? 'bg-[#800000] text-white shadow-lg shadow-red-950/45 border border-amber-400/30 scale-[1.02]'
+                        : 'bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/60 dark:border-slate-700/60'
+                    }`}
+                    title="Área de Aventureiros"
+                  >
+                    {!isPathfinder && (
+                      <span className="ministry-orbit-ring" aria-hidden="true">
+                        <span className="ministry-orbit-spinner ministry-orbit-avt-active" />
+                      </span>
+                    )}
+                    <div className={`absolute -right-2 -bottom-2 grayscale pointer-events-none group-hover:scale-125 transition-transform duration-700 ${
+                      !isPathfinder ? 'opacity-25' : 'opacity-15 dark:opacity-15'
+                    }`}>
+                      <img 
+                        src="https://qfpyjavbncijowjvznkg.supabase.co/storage/v1/object/public/App%20DBV%20Tudo/Aventureiros/Av_Emblema_A1.png" 
+                        alt="" 
+                        className="w-16 h-16 object-contain"
+                      />
+                    </div>
+                    <span className="relative z-10 truncate">Aventureiros</span>
+                  </button>
+
+                  <div className="pt-4 mt-4 border-t border-slate-200/60 dark:border-slate-800/70">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedSpecialty(null);
+                        setActiveSubView('LIVE_EXAM');
+                      }}
+                      className={`w-full relative overflow-hidden flex items-center px-5 py-4 rounded-2xl font-black text-xs lg:text-sm uppercase tracking-wider transition-all text-left group active:scale-[0.98] cursor-pointer ${
+                        activeSubView === 'LIVE_EXAM'
+                          ? 'bg-rose-600 text-white shadow-lg shadow-rose-600/35 border border-rose-400/40 scale-[1.02]'
+                          : 'bg-rose-50/70 hover:bg-rose-100/80 dark:bg-rose-950/30 dark:hover:bg-rose-900/40 text-rose-700 dark:text-rose-300 border border-rose-200/60 dark:border-rose-800/50'
+                      }`}
+                      title="Prova Ao Vivo"
+                    >
+                      <div className={`absolute -right-2 -bottom-2 grayscale pointer-events-none group-hover:scale-125 transition-transform duration-700 ${
+                        activeSubView === 'LIVE_EXAM' ? 'opacity-25' : 'opacity-15 dark:opacity-15'
+                      }`}>
+                        <QrCode className="w-16 h-16 stroke-[1.75]" />
+                      </div>
+                      <span className="relative z-10 truncate">Prova Ao Vivo</span>
+                    </button>
+                  </div>
+                </nav>
+              </div>
+            ) : (
+              <div className="flex flex-col items-center w-full animate-fade-in">
+                <div 
+                  onClick={() => {
+                    triggerLogoWobble();
+                    setIsSidebarOpen(true);
+                  }}
+                  onAnimationEnd={() => setIsLogoWobbling(false)}
+                  className={`relative w-14 h-14 lg:w-16 lg:h-16 flex items-center justify-center cursor-pointer group transition-transform duration-300 hover:scale-110 select-none animate-float-sm ${
+                    isLogoWobbling ? 'animate-logo-wobble' : ''
+                  }`}
+                  title="Clique para expandir o menu"
+                  aria-label="Expandir menu lateral"
+                >
+                  <div
+                    className={`absolute inset-1 rounded-full app-logo-click-glow blur-xl pointer-events-none transition-all duration-500 ${
+                      isLogoWobbling ? 'opacity-100 scale-115' : 'opacity-0 scale-90 group-hover:opacity-55 group-hover:scale-105'
+                    }`}
+                  />
+                  <img 
+                    src="https://qfpyjavbncijowjvznkg.supabase.co/storage/v1/object/public/App%20DBV%20Tudo/logo%20app.PNG" 
+                    alt="Logo DBV Tudo" 
+                    draggable={false}
+                    className="relative w-full h-full object-contain drop-shadow-md group-hover:drop-shadow-lg transition-all select-none"
+                  />
+                  <div className="app-logo-sheen-mask app-logo-sheen-mask-sm" aria-hidden="true" />
+                </div>
+
+                <div className="mt-3.5 relative">
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onOpenProfile?.();
+                    }}
+                    className="w-12 h-12 lg:w-13 lg:h-13 rounded-full overflow-hidden ring-2 ring-indigo-500/20 hover:ring-indigo-500/70 shadow-sm flex items-center justify-center bg-slate-200 dark:bg-slate-700 text-slate-400 active:scale-95 transition-all group"
+                    title={`Perfil: ${userProfile?.nome || 'Meu Perfil'}`}
+                    aria-label="Acessar Perfil"
+                  >
+                    {userAvatar ? (
+                      <img src={userAvatar} alt="Foto de Perfil" className="w-full h-full object-cover" />
+                    ) : (
+                      <User size={22} className="text-slate-400 dark:text-slate-300" />
+                    )}
+                  </button>
+                  {isUserLoggedIn && (
+                    <div 
+                      className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-emerald-500 border-2 border-white dark:border-slate-900 pointer-events-none z-10 shadow-xs" 
+                      title="Conectado"
+                    />
+                  )}
+                </div>
+
+                <div className="my-3.5 h-[1px] w-8 bg-slate-200/70 dark:bg-slate-800/80" />
+
+                <nav className="w-full flex flex-col items-center space-y-3">
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onBack();
+                    }}
+                    className="w-12 h-12 lg:w-13 lg:h-13 rounded-2xl flex flex-col items-center justify-center transition-all relative group active:scale-90 bg-slate-100 dark:bg-slate-800/70 hover:bg-slate-200/70 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-300 border border-slate-200/50 dark:border-slate-700/50 shadow-xs"
+                    title="Voltar ao Início"
+                    aria-label="Ir para Início"
+                  >
+                    <HomeIcon size={18} strokeWidth={2.4} />
+                    <span className="text-[8px] font-black uppercase leading-none mt-1 text-slate-500 dark:text-slate-400 group-hover:text-slate-800 dark:group-hover:text-white">
+                      Início
+                    </span>
+                  </button>
+
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleMinistryButtonClick(ClubType.PATHFINDER);
+                    }}
+                    className={`w-12 h-12 lg:w-13 lg:h-13 overflow-hidden rounded-2xl flex flex-col items-center justify-center transition-all relative group active:scale-90 ${
+                      isPathfinder
+                        ? 'bg-[#dc371b] text-white shadow-lg shadow-red-600/40 border border-red-400/35 scale-105'
+                        : 'bg-slate-100 dark:bg-slate-800/70 hover:bg-red-50 dark:hover:bg-red-950/40 text-slate-500 hover:text-[#dc371b] dark:text-slate-300 border border-slate-200/50 dark:border-slate-700/50'
+                    }`}
+                    title="Desbravadores (DBV)"
+                    aria-label="Selecionar Desbravadores"
+                  >
+                    {isPathfinder && (
+                      <span className="ministry-orbit-ring" aria-hidden="true">
+                        <span className="ministry-orbit-spinner ministry-orbit-dbv-active" />
+                      </span>
+                    )}
+                    <img 
+                      src="https://qfpyjavbncijowjvznkg.supabase.co/storage/v1/object/public/App%20DBV%20Tudo/Desbravadores.png" 
+                      alt="Brasão Desbravadores" 
+                      className="w-5 h-5 lg:w-6 lg:h-6 object-contain drop-shadow-xs"
+                    />
+                    <span className={`text-[8px] font-black uppercase leading-none mt-1 ${
+                      isPathfinder ? 'text-white' : 'text-slate-400 dark:text-slate-500 group-hover:text-[#dc371b]'
+                    }`}>
+                      DBV
+                    </span>
+                  </button>
+
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleMinistryButtonClick(ClubType.ADVENTURER);
+                    }}
+                    className={`w-12 h-12 lg:w-13 lg:h-13 overflow-hidden rounded-2xl flex flex-col items-center justify-center transition-all relative group active:scale-90 ${
+                      !isPathfinder
+                        ? 'bg-[#800000] text-white shadow-lg shadow-red-950/50 border border-amber-400/30 scale-105'
+                        : 'bg-slate-100 dark:bg-slate-800/70 hover:bg-amber-50 dark:hover:bg-amber-950/40 text-slate-500 hover:text-[#800000] dark:text-slate-300 border border-slate-200/50 dark:border-slate-700/50'
+                    }`}
+                    title="Aventureiros (AVT)"
+                    aria-label="Selecionar Aventureiros"
+                  >
+                    {!isPathfinder && (
+                      <span className="ministry-orbit-ring" aria-hidden="true">
+                        <span className="ministry-orbit-spinner ministry-orbit-avt-active" />
+                      </span>
+                    )}
+                    <img 
+                      src="https://qfpyjavbncijowjvznkg.supabase.co/storage/v1/object/public/App%20DBV%20Tudo/Aventureiros/Av_Emblema_A1.png" 
+                      alt="Brasão Aventureiros" 
+                      className="w-5 h-5 lg:w-6 lg:h-6 object-contain drop-shadow-xs"
+                    />
+                    <span className={`text-[8px] font-black uppercase leading-none mt-1 ${
+                      !isPathfinder ? 'text-white' : 'text-slate-400 dark:text-slate-500 group-hover:text-[#800000]'
+                    }`}>
+                      AVT
+                    </span>
+                  </button>
+
+                  <div className="pt-3 mt-3 border-t border-slate-200/50 dark:border-slate-800/60 w-full flex flex-col items-center">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setSelectedSpecialty(null);
+                        setActiveSubView('LIVE_EXAM');
+                      }}
+                      className={`w-12 h-12 lg:w-13 lg:h-13 overflow-hidden rounded-2xl flex flex-col items-center justify-center transition-all relative group active:scale-90 cursor-pointer ${
+                        activeSubView === 'LIVE_EXAM'
+                          ? 'bg-rose-600 text-white shadow-lg shadow-rose-600/40 border border-rose-400/35 scale-105'
+                          : 'bg-rose-50/80 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-rose-700 dark:text-rose-300 border border-rose-200/60 dark:border-rose-800/50'
+                      }`}
+                      title="Prova Ao Vivo (QR Code e Anti-Cola)"
+                      aria-label="Prova Ao Vivo"
+                    >
+                      <QrCode size={18} strokeWidth={2.4} className="group-hover:scale-110 transition-transform" />
+                      <span className={`text-[7.5px] font-black uppercase leading-none mt-1 ${
+                        activeSubView === 'LIVE_EXAM' ? 'text-white' : 'text-rose-600 dark:text-rose-400'
+                      }`}>
+                        Ao Vivo
+                      </span>
+                    </button>
+                  </div>
+                </nav>
+              </div>
+            )}
+
+            {/* Rodapé Clássico da Barra Lateral */}
+            <div className="pt-3 border-t border-slate-100 dark:border-slate-800/80 flex flex-col items-center w-full">
+              {isSidebarOpen ? (
+                <>
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      openSettingsInContent();
+                    }}
+                    className="w-full py-2.5 px-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-all active:scale-95 flex items-center gap-2.5 text-xs font-bold shadow-xs group"
+                    title="Ajustes"
+                    aria-label="Ajustes"
+                  >
+                    <Settings size={18} className="text-slate-500 dark:text-slate-400 group-hover:rotate-45 transition-transform duration-300" />
+                    <span>Ajustes</span>
+                  </button>
+                  <div className="flex flex-col items-center text-center mt-3 select-none text-slate-400 dark:text-slate-500 leading-tight">
+                    <span className="text-[10px] font-black tracking-wider text-slate-600 dark:text-slate-300">
+                      v{APP_VERSION}
+                    </span>
+                    <span className="text-[8.5px] font-extrabold uppercase tracking-widest mt-0.5">
+                      DBV TUDO • 2024 - 2026
+                    </span>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      openSettingsInContent();
+                    }}
+                    className="w-11 h-11 flex items-center justify-center rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition-all active:scale-95 group"
+                    title="Ajustes"
+                    aria-label="Ajustes"
+                  >
+                    <Settings size={18} className="group-hover:rotate-45 transition-transform duration-300" />
+                  </button>
+                  <div className="flex flex-col items-center text-center mt-2 select-none text-slate-400 dark:text-slate-500 leading-tight">
+                    <span className="text-[9px] font-black tracking-wider text-slate-500 dark:text-slate-400">
+                      v{APP_VERSION}
+                    </span>
+                    <span className="text-[7.5px] font-extrabold uppercase tracking-wider">
+                      2024-2026
+                    </span>
+                  </div>
+                </>
+              )}
+            </div>
+          </>
+        ) : isSidebarOpen ? (
           /* ========================================================
-             MENU EXPANDIDO (ABERTO)
+             MENU EXPANDIDO GLASSY V10 (ABERTO - CONECTADO À ÁREA BRANCA)
              ======================================================== */
-          <div className="flex flex-col animate-fade-in" onClick={(e) => e.stopPropagation()}>
-            {/* 1. Topo do Menu: Logo do App Limpa e Direta (sem container em volta) */}
-            <div 
-              onClick={() => {
-                triggerLogoWobble();
-                onBack();
-              }}
-              className="w-full flex flex-col items-center text-center cursor-pointer group transition-transform duration-300 py-1 select-none"
-              title="DBV Tudo - Ir para Início"
-            >
-              <div 
+          (() => {
+            const isProfileViewActive = activeSubView === 'PROFILE';
+            const isSettingsViewActive = activeSubView === 'SETTINGS';
+            const isLiveExamViewActive = activeSubView === 'LIVE_EXAM';
+            const isDbvViewActive = isPathfinder && !isLiveExamViewActive && !isProfileViewActive && !isSettingsViewActive;
+            const isAvtViewActive = !isPathfinder && !isLiveExamViewActive && !isProfileViewActive && !isSettingsViewActive;
+
+            return (
+              <div
+                className="flex-1 min-h-0 overflow-y-auto scrollbar-hide pl-2 py-2 pr-0 flex flex-col justify-between relative z-20 animate-fade-in"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div>
+                  {/* 1. Topo do Menu: Logo + Título + Botão Recolher */}
+                  <div className="mr-2.5 flex items-center justify-between gap-2 p-1 rounded-2xl">
+                    <div
+                      onClick={() => {
+                        triggerLogoWobble();
+                        onBack();
+                      }}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          triggerLogoWobble();
+                          onBack();
+                        }
+                      }}
+                      className="flex items-center gap-2.5 min-w-0 flex-1 p-1 rounded-xl cursor-pointer group transition-all select-none hover:bg-white/25 dark:hover:bg-white/5"
+                      title="DBV Tudo - Ir para Início"
+                    >
+                      <div
+                        onAnimationEnd={() => setIsLogoWobbling(false)}
+                        className={`relative w-11 h-11 shrink-0 flex items-center justify-center transform group-hover:scale-105 transition-transform duration-300 animate-float-sm ${
+                          isLogoWobbling ? 'animate-logo-wobble' : ''
+                        }`}
+                      >
+                        <div
+                          className={`absolute inset-0.5 rounded-full app-logo-click-glow blur-lg pointer-events-none transition-all duration-500 ${
+                            isLogoWobbling ? 'opacity-100 scale-115' : 'opacity-0 scale-90 group-hover:opacity-55 group-hover:scale-105'
+                          }`}
+                        />
+                        <img
+                          src="https://qfpyjavbncijowjvznkg.supabase.co/storage/v1/object/public/App%20DBV%20Tudo/logo%20app.PNG"
+                          alt="Logo DBV Tudo"
+                          draggable={false}
+                          className="relative w-full h-full object-contain drop-shadow-md select-none"
+                        />
+                        <div className="app-logo-sheen-mask app-logo-sheen-mask-sm" aria-hidden="true" />
+                      </div>
+
+                      <div className="min-w-0 flex-1 text-left">
+                        <h1 className="font-black text-slate-800 dark:text-white text-sm lg:text-base tracking-tight uppercase leading-none truncate">
+                          DBV Tudo
+                        </h1>
+                        <span className="block text-[8.5px] font-extrabold text-indigo-700 dark:text-indigo-300 uppercase tracking-[0.18em] mt-1 truncate">
+                          Gestão Digital
+                        </span>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setIsSidebarOpen(false);
+                      }}
+                      title="Recolher menu lateral"
+                      aria-label="Recolher menu lateral"
+                      className={`w-8 h-8 rounded-[12px] text-white flex items-center justify-center shadow-md transition-all active:scale-90 cursor-pointer shrink-0 ${
+                        isLiveExamViewActive
+                          ? 'bg-rose-600 hover:bg-rose-500 shadow-rose-600/35'
+                          : isProfileViewActive || isSettingsViewActive
+                          ? 'bg-indigo-600 hover:bg-indigo-500 shadow-indigo-600/35'
+                          : isPathfinder
+                          ? 'bg-[#dc371b] hover:bg-[#c83016] shadow-red-600/35'
+                          : 'bg-[#800000] hover:bg-[#6b0000] shadow-red-950/40'
+                      }`}
+                    >
+                      <PanelLeftClose size={16} strokeWidth={2.3} />
+                    </button>
+                  </div>
+
+                  {/* 2. Navegação Principal */}
+                  <nav className="w-full space-y-2.5 mt-4">
+                    <div className="mr-2.5 px-1.5 text-[9.5px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-[0.2em] mb-1">
+                      Menu Principal
+                    </div>
+
+                    {/* Botão Início */}
+                    <div className="mr-2.5">
+                      <button
+                        type="button"
+                        onClick={() => onBack()}
+                        className="w-full relative overflow-hidden flex items-center gap-3 px-3.5 py-3 rounded-[16px] glassy-nav-pill font-extrabold text-xs uppercase tracking-wider transition-all text-left group active:scale-[0.98] text-slate-700 dark:text-slate-100 cursor-pointer"
+                        title="Voltar para a página inicial"
+                      >
+                        <span className="w-7 h-7 rounded-xl bg-white/70 dark:bg-white/10 flex items-center justify-center shrink-0 text-slate-600 dark:text-slate-200 group-hover:scale-105 transition-transform">
+                          <HomeIcon size={15} strokeWidth={2.3} />
+                        </span>
+                        <span className="truncate whitespace-nowrap">Início</span>
+                      </button>
+                    </div>
+
+                    {/* Botão Desbravadores */}
+                    <div className={isDbvViewActive ? 'mr-0' : 'mr-2.5'}>
+                      <button
+                        type="button"
+                        onClick={() => handleMinistryButtonClick(ClubType.PATHFINDER)}
+                        className={`w-full relative flex items-center justify-between gap-2.5 px-3.5 py-3.5 font-black text-xs uppercase tracking-wider transition-all text-left group active:scale-[0.98] cursor-pointer ${
+                          isDbvViewActive
+                            ? 'glassy-nav-active-tab pr-5 text-slate-900 dark:text-white'
+                            : 'rounded-[16px] glassy-nav-pill text-slate-700 dark:text-slate-100'
+                        }`}
+                        title="Área de Desbravadores"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span
+                            className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 transition-transform group-hover:scale-105 ${
+                              isDbvViewActive
+                                ? 'bg-[#dc371b]/12 dark:bg-[#dc371b]/20'
+                                : 'bg-white/60 dark:bg-white/10'
+                            }`}
+                          >
+                            <img
+                              src="https://qfpyjavbncijowjvznkg.supabase.co/storage/v1/object/public/App%20DBV%20Tudo/Desbravadores.png"
+                              alt=""
+                              className="w-5 h-5 object-contain"
+                            />
+                          </span>
+                          <span className="truncate whitespace-nowrap">Desbravadores</span>
+                        </div>
+                        {isDbvViewActive && (
+                          <span className="w-2 h-2 rounded-full bg-[#dc371b] dark:bg-orange-400 shrink-0" aria-hidden="true" />
+                        )}
+                      </button>
+                    </div>
+
+                    {/* Botão Aventureiros */}
+                    <div className={isAvtViewActive ? 'mr-0' : 'mr-2.5'}>
+                      <button
+                        type="button"
+                        onClick={() => handleMinistryButtonClick(ClubType.ADVENTURER)}
+                        className={`w-full relative flex items-center justify-between gap-2.5 px-3.5 py-3.5 font-black text-xs uppercase tracking-wider transition-all text-left group active:scale-[0.98] cursor-pointer ${
+                          isAvtViewActive
+                            ? 'glassy-nav-active-tab pr-5 text-slate-900 dark:text-white'
+                            : 'rounded-[16px] glassy-nav-pill text-slate-700 dark:text-slate-100'
+                        }`}
+                        title="Área de Aventureiros"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span
+                            className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 transition-transform group-hover:scale-105 ${
+                              isAvtViewActive
+                                ? 'bg-[#800000]/12 dark:bg-rose-500/20'
+                                : 'bg-white/60 dark:bg-white/10'
+                            }`}
+                          >
+                            <img
+                              src="https://qfpyjavbncijowjvznkg.supabase.co/storage/v1/object/public/App%20DBV%20Tudo/Aventureiros/Av_Emblema_A1.png"
+                              alt=""
+                              className="w-5 h-5 object-contain"
+                            />
+                          </span>
+                          <span className="truncate whitespace-nowrap">Aventureiros</span>
+                        </div>
+                        {isAvtViewActive && (
+                          <span className="w-2 h-2 rounded-full bg-[#800000] dark:bg-rose-400 shrink-0" aria-hidden="true" />
+                        )}
+                      </button>
+                    </div>
+
+                    {/* Divisor Sutil */}
+                    <div className="mr-2.5 pt-2 border-t border-slate-900/10 dark:border-white/10" />
+
+                    {/* Botão Prova Ao Vivo */}
+                    <div className={isLiveExamViewActive ? 'mr-0' : 'mr-2.5'}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedSpecialty(null);
+                          setActiveSubView('LIVE_EXAM');
+                        }}
+                        className={`w-full relative flex items-center justify-between gap-2.5 px-3.5 py-3.5 font-black text-xs uppercase tracking-wider transition-all text-left group active:scale-[0.98] cursor-pointer ${
+                          isLiveExamViewActive
+                            ? 'glassy-nav-active-tab pr-5 text-slate-900 dark:text-white'
+                            : 'rounded-[16px] glassy-nav-pill text-rose-700 dark:text-rose-300'
+                        }`}
+                        title="Prova Ao Vivo"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span
+                            className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 transition-transform group-hover:scale-105 ${
+                              isLiveExamViewActive
+                                ? 'bg-rose-500/15 text-rose-600 dark:bg-rose-500/20 dark:text-rose-400'
+                                : 'bg-rose-500/12 text-rose-600 dark:text-rose-300'
+                            }`}
+                          >
+                            <QrCode size={16} strokeWidth={2.3} />
+                          </span>
+                          <span className="truncate whitespace-nowrap">Prova Ao Vivo</span>
+                        </div>
+                        {isLiveExamViewActive && (
+                          <span className="w-2 h-2 rounded-full bg-rose-600 dark:bg-rose-400 shrink-0" aria-hidden="true" />
+                        )}
+                      </button>
+                    </div>
+                  </nav>
+                </div>
+
+                {/* 3. Rodapé Glassy V10: Card Ajustes + Perfil do Usuário + Versão embaixo */}
+                <div className="mt-5 pt-3 pb-2 border-t border-slate-900/10 dark:border-white/10 space-y-2.5 shrink-0">
+                  <div className={isSettingsViewActive ? 'mr-0' : 'mr-2.5'}>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openSettingsInContent();
+                      }}
+                      className={`w-full p-2.5 flex items-center justify-between gap-2.5 text-left group active:scale-[0.98] transition-all cursor-pointer ${
+                        isSettingsViewActive
+                          ? 'glassy-nav-active-tab pr-4 text-slate-900 dark:text-white'
+                          : 'rounded-[18px] glassy-nav-pill'
+                      }`}
+                      title="Ajustes do Aplicativo"
+                      aria-label="Ajustes"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
+                          isSettingsViewActive
+                            ? 'bg-indigo-500/15 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-300'
+                            : 'bg-white/75 dark:bg-white/10 text-slate-700 dark:text-slate-100'
+                        }`}>
+                          <Settings size={16} className="group-hover:rotate-45 transition-transform duration-300" />
+                        </div>
+                        <div className="min-w-0">
+                          <span className={`block text-xs font-black leading-tight truncate ${
+                            isSettingsViewActive ? 'text-slate-900 dark:text-white' : 'text-slate-800 dark:text-white'
+                          }`}>
+                            Ajustes
+                          </span>
+                          <span className={`block text-[9.5px] font-bold truncate mt-0.5 ${
+                            isSettingsViewActive ? 'text-slate-500 dark:text-slate-300' : 'text-slate-500 dark:text-slate-400'
+                          }`}>
+                            Preferências do App
+                          </span>
+                        </div>
+                      </div>
+                      {isSettingsViewActive ? (
+                        <span className="w-2 h-2 rounded-full bg-indigo-600 dark:bg-indigo-400 shrink-0" aria-hidden="true" />
+                      ) : (
+                        <ChevronRight size={15} className="text-slate-400 dark:text-slate-400 shrink-0 group-hover:translate-x-0.5 transition-transform" />
+                      )}
+                    </button>
+                  </div>
+
+                  <div className={isProfileViewActive ? 'mr-0' : 'mr-2.5'}>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openProfileInContent();
+                      }}
+                      className={`w-full p-2.5 flex items-center gap-2.5 text-left group active:scale-[0.98] transition-all cursor-pointer ${
+                        isProfileViewActive
+                          ? 'glassy-nav-active-tab pr-4 text-slate-900 dark:text-white'
+                          : 'rounded-[18px] glassy-nav-pill'
+                      }`}
+                      title="Acessar Perfil"
+                    >
+                      <div className="relative shrink-0">
+                        <div className={`w-10 h-10 rounded-full overflow-hidden ring-2 shadow-xs flex items-center justify-center bg-slate-200 dark:bg-slate-700 text-slate-500 dark:text-slate-200 ${
+                          isProfileViewActive ? 'ring-indigo-500/40 dark:ring-indigo-400/50' : 'ring-white/80 dark:ring-white/25'
+                        }`}>
+                          {userAvatar ? (
+                            <img src={userAvatar} alt="Foto de Perfil" className="w-full h-full object-cover" />
+                          ) : (
+                            <User size={18} />
+                          )}
+                        </div>
+                        {isUserLoggedIn && (
+                          <div
+                            className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-emerald-500 border-2 border-white dark:border-slate-900 shadow-xs"
+                            title="Conectado"
+                          />
+                        )}
+                      </div>
+
+                      <div className="flex-1 min-w-0">
+                        <span className={`block font-black text-xs truncate ${
+                          isProfileViewActive ? 'text-slate-900 dark:text-white' : 'text-slate-800 dark:text-white'
+                        }`}>
+                          {userProfile?.nome || (!isUserLoggedIn ? 'Visitante' : 'Meu Perfil')}
+                        </span>
+                        <span className={`block text-[9.5px] font-bold truncate mt-0.5 ${
+                          isProfileViewActive ? 'text-slate-500 dark:text-slate-300' : 'text-slate-500 dark:text-slate-400'
+                        }`}>
+                          {userProfile?.funçao || (isPathfinder ? 'Desbravador' : 'Aventureiro')}
+                        </span>
+                      </div>
+
+                      {isProfileViewActive ? (
+                        <span className="w-2 h-2 rounded-full bg-indigo-600 dark:bg-indigo-400 shrink-0" aria-hidden="true" />
+                      ) : (
+                        <ChevronRight size={15} className="text-slate-400 dark:text-slate-400 shrink-0 group-hover:translate-x-0.5 transition-transform" />
+                      )}
+                    </button>
+                  </div>
+
+                  {/* Espaçamento inferior com identificação discreta para manter a curva da aba acima do raio da folha */}
+                  <div className="mr-2.5 pt-2 pb-1 text-center select-none">
+                    <span className="text-[9px] font-bold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500 tabular-nums">
+                      v{APP_VERSION} · 2024 - 2026
+                    </span>
+                  </div>
+                </div>
+              </div>
+            );
+          })()
+        ) : (
+          /* ========================================================
+             MENU COMPACTO GLASSY V10 (FECHADO - APENAS ÍCONES, SEM BARRA BRANCA)
+             ======================================================== */
+          <>
+            <div className="flex flex-col items-center w-full animate-fade-in">
+              {/* 1. Topo do Menu: Logo do App */}
+              <div
+                onClick={(e) => {
+                  e.stopPropagation();
+                  triggerLogoWobble();
+                  setIsSidebarOpen(true);
+                }}
                 onAnimationEnd={() => setIsLogoWobbling(false)}
-                className={`relative w-20 h-20 lg:w-22 lg:h-22 flex items-center justify-center transform group-hover:scale-105 transition-transform duration-300 animate-float-sm ${
+                className={`relative w-12 h-12 lg:w-13 lg:h-13 flex items-center justify-center cursor-pointer group transition-transform duration-300 hover:scale-110 select-none animate-float-sm ${
                   isLogoWobbling ? 'animate-logo-wobble' : ''
                 }`}
+                title="Clique para expandir o menu"
+                aria-label="Expandir menu lateral"
               >
                 <div
                   className={`absolute inset-1 rounded-full app-logo-click-glow blur-xl pointer-events-none transition-all duration-500 ${
                     isLogoWobbling ? 'opacity-100 scale-115' : 'opacity-0 scale-90 group-hover:opacity-55 group-hover:scale-105'
                   }`}
                 />
-                <img 
-                  src="https://qfpyjavbncijowjvznkg.supabase.co/storage/v1/object/public/App%20DBV%20Tudo/logo%20app.PNG" 
-                  alt="Logo DBV Tudo" 
+                <img
+                  src="https://qfpyjavbncijowjvznkg.supabase.co/storage/v1/object/public/App%20DBV%20Tudo/logo%20app.PNG"
+                  alt="Logo DBV Tudo"
                   draggable={false}
-                  className="relative w-full h-full object-contain drop-shadow-md group-hover:drop-shadow-lg transition-all select-none"
+                  className="relative w-full h-full object-contain drop-shadow-md select-none"
                 />
                 <div className="app-logo-sheen-mask app-logo-sheen-mask-sm" aria-hidden="true" />
               </div>
-              <h1 className="mt-2 font-black text-slate-800 dark:text-white text-lg lg:text-xl tracking-tight uppercase leading-none">
-                DBV Tudo
-              </h1>
-              <span className="text-[9px] lg:text-[10px] font-black text-indigo-600 dark:text-indigo-400 uppercase tracking-[0.25em] mt-1">
-                Gestão Digital
-              </span>
-            </div>
 
-            {/* 2. Logo Abaixo: Foto de Perfil */}
-            <div className="mt-4 w-full">
               <button
-                onClick={onOpenProfile}
-                className="w-full p-3 rounded-2xl bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/60 dark:hover:bg-slate-800 border border-slate-200/70 dark:border-slate-700/60 flex items-center space-x-3.5 transition-all group active:scale-[0.98] shadow-sm hover:shadow text-left"
-                title="Acessar Perfil"
-              >
-                <div className="relative shrink-0">
-                  <div className="w-13 h-13 lg:w-14 lg:h-14 rounded-full overflow-hidden ring-2 ring-indigo-500/30 dark:ring-indigo-400/30 shadow-sm flex items-center justify-center bg-slate-200 dark:bg-slate-700 text-slate-400 group-hover:ring-indigo-500 transition-all">
-                    {userAvatar ? (
-                      <img src={userAvatar} alt="Foto de Perfil" className="w-full h-full object-cover" />
-                    ) : (
-                      <User size={26} className="text-slate-400 dark:text-slate-300" />
-                    )}
-                  </div>
-                  {isUserLoggedIn && (
-                    <div className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-emerald-500 border-2 border-white dark:border-slate-800 flex items-center justify-center shadow-xs" title="Conectado">
-                      <div className="w-1.5 h-1.5 rounded-full bg-white" />
-                    </div>
-                  )}
-                </div>
-
-                <div className="flex-1 min-w-0">
-                  <span className="block font-black text-xs lg:text-sm text-slate-800 dark:text-white truncate group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
-                    {userProfile?.nome || (!isUserLoggedIn ? 'Visitante' : 'Meu Perfil')}
-                  </span>
-                  <span className="block text-[9px] lg:text-[10px] font-bold text-slate-400 dark:text-slate-400 uppercase tracking-wider truncate mt-0.5">
-                    {userProfile?.funçao || (isPathfinder ? 'Desbravador' : 'Aventureiro')}
-                  </span>
-                  <span className="inline-flex items-center text-[8px] font-black text-indigo-500 dark:text-indigo-400 uppercase tracking-widest mt-1">
-                    {isUserLoggedIn ? 'Ver Perfil →' : 'Fazer Login →'}
-                  </span>
-                </div>
-              </button>
-            </div>
-
-            <div className="my-5 h-[1px] w-full bg-slate-200/70 dark:bg-slate-800/80" />
-
-            {/* 3. Navegação: Início, Desbravadores e Aventureiros com Destaque apenas por cor */}
-            <nav className="w-full space-y-2.5">
-              <div className="px-1 text-[9px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-[0.2em] mb-2">
-                Menu Principal
-              </div>
-
-              {/* Botão Início (Ação de navegação para a Home geral) */}
-              <button
-                onClick={() => onBack()}
-                className="w-full relative overflow-hidden flex items-center px-5 py-4 rounded-2xl font-black text-xs lg:text-sm uppercase tracking-wider transition-all text-left group active:scale-[0.98] bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/60 dark:border-slate-700/60"
-                title="Voltar para a página inicial"
-              >
-                {/* Ícone sombreado de fundo à direita (estilo tela inicial) */}
-                <div className="absolute -right-2 -bottom-2 opacity-15 dark:opacity-15 pointer-events-none group-hover:scale-125 transition-transform duration-700">
-                  <HomeIcon className="w-16 h-16 stroke-[1.75]" />
-                </div>
-
-                <span className="relative z-10 truncate">Início</span>
-              </button>
-
-              {/* Botão Desbravadores (sem imagem à esquerda, com emblema sombreado à direita estilo tela inicial) */}
-              <button
-                onClick={() => {
-                  handleMinistryButtonClick(ClubType.PATHFINDER);
-                }}
-                className={`w-full relative overflow-hidden flex items-center px-5 py-4 rounded-2xl font-black text-xs lg:text-sm uppercase tracking-wider transition-all text-left group active:scale-[0.98] ${
-                  isPathfinder
-                    ? 'bg-[#dc371b] text-white shadow-lg shadow-red-600/35 border border-red-400/35 scale-[1.02]'
-                    : 'bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/60 dark:border-slate-700/60'
-                }`}
-                title="Área de Desbravadores"
-              >
-                {isPathfinder && (
-                  <span className="ministry-orbit-ring" aria-hidden="true">
-                    <span className="ministry-orbit-spinner ministry-orbit-dbv-active" />
-                  </span>
-                )}
-                {/* Emblema sombreado à direita (estilo tela inicial) */}
-                <div className={`absolute -right-2 -bottom-2 grayscale pointer-events-none group-hover:scale-125 transition-transform duration-700 ${
-                  isPathfinder ? 'opacity-25' : 'opacity-15 dark:opacity-15'
-                }`}>
-                  <img 
-                    src="https://qfpyjavbncijowjvznkg.supabase.co/storage/v1/object/public/App%20DBV%20Tudo/Desbravadores.png" 
-                    alt="" 
-                    className="w-16 h-16 object-contain"
-                  />
-                </div>
-
-                <span className="relative z-10 truncate">Desbravadores</span>
-              </button>
-
-              {/* Botão Aventureiros (sem imagem à esquerda, com emblema sombreado à direita estilo tela inicial) */}
-              <button
-                onClick={() => {
-                  handleMinistryButtonClick(ClubType.ADVENTURER);
-                }}
-                className={`w-full relative overflow-hidden flex items-center px-5 py-4 rounded-2xl font-black text-xs lg:text-sm uppercase tracking-wider transition-all text-left group active:scale-[0.98] ${
-                  !isPathfinder
-                    ? 'bg-[#800000] text-white shadow-lg shadow-red-950/45 border border-amber-400/30 scale-[1.02]'
-                    : 'bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/60 dark:border-slate-700/60'
-                }`}
-                title="Área de Aventureiros"
-              >
-                {!isPathfinder && (
-                  <span className="ministry-orbit-ring" aria-hidden="true">
-                    <span className="ministry-orbit-spinner ministry-orbit-avt-active" />
-                  </span>
-                )}
-                {/* Emblema sombreado à direita (estilo tela inicial) */}
-                <div className={`absolute -right-2 -bottom-2 grayscale pointer-events-none group-hover:scale-125 transition-transform duration-700 ${
-                  !isPathfinder ? 'opacity-25' : 'opacity-15 dark:opacity-15'
-                }`}>
-                  <img 
-                    src="https://qfpyjavbncijowjvznkg.supabase.co/storage/v1/object/public/App%20DBV%20Tudo/Aventureiros/Av_Emblema_A1.png" 
-                    alt="" 
-                    className="w-16 h-16 object-contain"
-                  />
-                </div>
-
-                <span className="relative z-10 truncate">Aventureiros</span>
-              </button>
-
-              {/* Botão Prova Ao Vivo no Menu Principal do PC (com QR Code sombreado de fundo estilo botões de cima e sem redundâncias) */}
-              <div className="pt-4 mt-4 border-t border-slate-200/60 dark:border-slate-800/70">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedSpecialty(null);
-                    setActiveSubView('LIVE_EXAM');
-                  }}
-                  className={`w-full relative overflow-hidden flex items-center px-5 py-4 rounded-2xl font-black text-xs lg:text-sm uppercase tracking-wider transition-all text-left group active:scale-[0.98] cursor-pointer ${
-                    activeSubView === 'LIVE_EXAM'
-                      ? 'bg-rose-600 text-white shadow-lg shadow-rose-600/35 border border-rose-400/40 scale-[1.02]'
-                      : 'bg-rose-50/70 hover:bg-rose-100/80 dark:bg-rose-950/30 dark:hover:bg-rose-900/40 text-rose-700 dark:text-rose-300 border border-rose-200/60 dark:border-rose-800/50'
-                  }`}
-                  title="Prova Ao Vivo"
-                >
-                  {/* Ícone de QR Code sombreado de fundo à direita (estilo botões de cima: Início, Desbravadores, Aventureiros) */}
-                  <div className={`absolute -right-2 -bottom-2 grayscale pointer-events-none group-hover:scale-125 transition-transform duration-700 ${
-                    activeSubView === 'LIVE_EXAM' ? 'opacity-25' : 'opacity-15 dark:opacity-15'
-                  }`}>
-                    <QrCode className="w-16 h-16 stroke-[1.75]" />
-                  </div>
-
-                  <span className="relative z-10 truncate">Prova Ao Vivo</span>
-                </button>
-              </div>
-            </nav>
-          </div>
-        ) : (
-          /* ========================================================
-             MENU COMPACTO (FECHADO - APENAS ÍCONES)
-             ======================================================== */
-          <div className="flex flex-col items-center w-full animate-fade-in">
-            {/* 1. Topo do Menu: Logo do App Limpa e Direta (sem container em volta) */}
-            <div 
-              onClick={() => {
-                triggerLogoWobble();
-                setIsSidebarOpen(true);
-              }}
-              onAnimationEnd={() => setIsLogoWobbling(false)}
-              className={`relative w-14 h-14 lg:w-16 lg:h-16 flex items-center justify-center cursor-pointer group transition-transform duration-300 hover:scale-110 select-none animate-float-sm ${
-                isLogoWobbling ? 'animate-logo-wobble' : ''
-              }`}
-              title="Clique para expandir o menu"
-              aria-label="Expandir menu lateral"
-            >
-              <div
-                className={`absolute inset-1 rounded-full app-logo-click-glow blur-xl pointer-events-none transition-all duration-500 ${
-                  isLogoWobbling ? 'opacity-100 scale-115' : 'opacity-0 scale-90 group-hover:opacity-55 group-hover:scale-105'
-                }`}
-              />
-              <img 
-                src="https://qfpyjavbncijowjvznkg.supabase.co/storage/v1/object/public/App%20DBV%20Tudo/logo%20app.PNG" 
-                alt="Logo DBV Tudo" 
-                draggable={false}
-                className="relative w-full h-full object-contain drop-shadow-md group-hover:drop-shadow-lg transition-all select-none"
-              />
-              <div className="app-logo-sheen-mask app-logo-sheen-mask-sm" aria-hidden="true" />
-            </div>
-
-            {/* 2. Logo Abaixo: Foto de Perfil Compacta (com bolinha de status sem cortes) */}
-            <div className="mt-3.5 relative">
-              <button
+                type="button"
                 onClick={(e) => {
                   e.stopPropagation();
-                  onOpenProfile?.();
+                  setIsSidebarOpen(true);
                 }}
-                className="w-12 h-12 lg:w-13 lg:h-13 rounded-full overflow-hidden ring-2 ring-indigo-500/20 hover:ring-indigo-500/70 shadow-sm flex items-center justify-center bg-slate-200 dark:bg-slate-700 text-slate-400 active:scale-95 transition-all group"
-                title={`Perfil: ${userProfile?.nome || 'Meu Perfil'}`}
-                aria-label="Acessar Perfil"
+                className="mt-2 w-8 h-7 rounded-xl glassy-nav-pill flex items-center justify-center text-slate-600 dark:text-slate-200 hover:scale-105 active:scale-90 transition-all cursor-pointer"
+                title="Expandir menu lateral"
+                aria-label="Expandir menu lateral"
               >
-                {userAvatar ? (
-                  <img src={userAvatar} alt="Foto de Perfil" className="w-full h-full object-cover" />
-                ) : (
-                  <User size={22} className="text-slate-400 dark:text-slate-300" />
-                )}
-              </button>
-              {/* Bolinha de status posicionada fora do overflow-hidden para não ser cortada */}
-              {isUserLoggedIn && (
-                <div 
-                  className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-emerald-500 border-2 border-white dark:border-slate-900 pointer-events-none z-10 shadow-xs" 
-                  title="Conectado"
-                />
-              )}
-            </div>
-
-            <div className="my-3.5 h-[1px] w-8 bg-slate-200/70 dark:bg-slate-800/80" />
-
-            {/* 3. Navegação Compacta: Início, Desbravadores e Aventureiros com Destaque */}
-            <nav className="w-full flex flex-col items-center space-y-3">
-              {/* Botão Início (Modo Ícone com escrita) */}
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onBack();
-                }}
-                className="w-12 h-12 lg:w-13 lg:h-13 rounded-2xl flex flex-col items-center justify-center transition-all relative group active:scale-90 bg-slate-100 dark:bg-slate-800/70 hover:bg-slate-200/70 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-300 border border-slate-200/50 dark:border-slate-700/50 shadow-xs"
-                title="Voltar ao Início"
-                aria-label="Ir para Início"
-              >
-                <HomeIcon size={18} strokeWidth={2.4} />
-                <span className="text-[8px] font-black uppercase leading-none mt-1 text-slate-500 dark:text-slate-400 group-hover:text-slate-800 dark:group-hover:text-white">
-                  Início
-                </span>
+                <PanelLeftOpen size={14} strokeWidth={2.3} />
               </button>
 
-              {/* Botão Desbravadores (Modo Ícone com Brasão) */}
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleMinistryButtonClick(ClubType.PATHFINDER);
-                }}
-                className={`w-12 h-12 lg:w-13 lg:h-13 overflow-hidden rounded-2xl flex flex-col items-center justify-center transition-all relative group active:scale-90 ${
-                  isPathfinder
-                    ? 'bg-[#dc371b] text-white shadow-lg shadow-red-600/40 border border-red-400/35 scale-105'
-                    : 'bg-slate-100 dark:bg-slate-800/70 hover:bg-red-50 dark:hover:bg-red-950/40 text-slate-500 hover:text-[#dc371b] dark:text-slate-300 border border-slate-200/50 dark:border-slate-700/50'
-                }`}
-                title="Desbravadores (DBV)"
-                aria-label="Selecionar Desbravadores"
-              >
-                {isPathfinder && (
-                  <span className="ministry-orbit-ring" aria-hidden="true">
-                    <span className="ministry-orbit-spinner ministry-orbit-dbv-active" />
-                  </span>
-                )}
-                <img 
-                  src="https://qfpyjavbncijowjvznkg.supabase.co/storage/v1/object/public/App%20DBV%20Tudo/Desbravadores.png" 
-                  alt="Brasão Desbravadores" 
-                  className="w-5 h-5 lg:w-6 lg:h-6 object-contain drop-shadow-xs"
-                />
-                <span className={`text-[8px] font-black uppercase leading-none mt-1 ${
-                  isPathfinder ? 'text-white' : 'text-slate-400 dark:text-slate-500 group-hover:text-[#dc371b]'
-                }`}>
-                  DBV
-                </span>
-              </button>
+              <div className="my-3 h-[1px] w-8 bg-slate-900/10 dark:bg-white/10" />
 
-              {/* Botão Aventureiros (Modo Ícone com Brasão) */}
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleMinistryButtonClick(ClubType.ADVENTURER);
-                }}
-                className={`w-12 h-12 lg:w-13 lg:h-13 overflow-hidden rounded-2xl flex flex-col items-center justify-center transition-all relative group active:scale-90 ${
-                  !isPathfinder
-                    ? 'bg-[#800000] text-white shadow-lg shadow-red-950/50 border border-amber-400/30 scale-105'
-                    : 'bg-slate-100 dark:bg-slate-800/70 hover:bg-amber-50 dark:hover:bg-amber-950/40 text-slate-500 hover:text-[#800000] dark:text-slate-300 border border-slate-200/50 dark:border-slate-700/50'
-                }`}
-                title="Aventureiros (AVT)"
-                aria-label="Selecionar Aventureiros"
-              >
-                {!isPathfinder && (
-                  <span className="ministry-orbit-ring" aria-hidden="true">
-                    <span className="ministry-orbit-spinner ministry-orbit-avt-active" />
-                  </span>
-                )}
-                <img 
-                  src="https://qfpyjavbncijowjvznkg.supabase.co/storage/v1/object/public/App%20DBV%20Tudo/Aventureiros/Av_Emblema_A1.png" 
-                  alt="Brasão Aventureiros" 
-                  className="w-5 h-5 lg:w-6 lg:h-6 object-contain drop-shadow-xs"
-                />
-                <span className={`text-[8px] font-black uppercase leading-none mt-1 ${
-                  !isPathfinder ? 'text-white' : 'text-slate-400 dark:text-slate-500 group-hover:text-[#800000]'
-                }`}>
-                  AVT
-                </span>
-              </button>
-
-              {/* Botão Prova Ao Vivo Compacto no Menu Principal (afastado dos outros 3 botões) */}
-              <div className="pt-3 mt-3 border-t border-slate-200/50 dark:border-slate-800/60 w-full flex flex-col items-center">
+              {/* 2. Navegação Compacta */}
+              <nav className="w-full flex flex-col items-center space-y-2.5">
+                {/* Botão Início */}
                 <button
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation();
-                    setSelectedSpecialty(null);
-                    setActiveSubView('LIVE_EXAM');
+                    onBack();
                   }}
-                  className={`w-12 h-12 lg:w-13 lg:h-13 overflow-hidden rounded-2xl flex flex-col items-center justify-center transition-all relative group active:scale-90 cursor-pointer ${
-                    activeSubView === 'LIVE_EXAM'
-                      ? 'bg-rose-600 text-white shadow-lg shadow-rose-600/40 border border-rose-400/35 scale-105'
-                      : 'bg-rose-50/80 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-rose-700 dark:text-rose-300 border border-rose-200/60 dark:border-rose-800/50'
-                  }`}
-                  title="Prova Ao Vivo (QR Code e Anti-Cola)"
-                  aria-label="Prova Ao Vivo"
+                  className="w-12 h-12 rounded-[16px] glassy-nav-pill flex flex-col items-center justify-center transition-all relative group active:scale-90 text-slate-600 dark:text-slate-200 cursor-pointer"
+                  title="Voltar ao Início"
+                  aria-label="Ir para Início"
                 >
-                  <QrCode size={18} strokeWidth={2.4} className="group-hover:scale-110 transition-transform" />
-                  <span className={`text-[7.5px] font-black uppercase leading-none mt-1 ${
-                    activeSubView === 'LIVE_EXAM' ? 'text-white' : 'text-rose-600 dark:text-rose-400'
-                  }`}>
-                    Ao Vivo
+                  <HomeIcon size={17} strokeWidth={2.3} />
+                  <span className="text-[7.5px] font-black uppercase leading-none mt-1">
+                    Início
                   </span>
                 </button>
+
+                {/* Botão Desbravadores */}
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleMinistryButtonClick(ClubType.PATHFINDER);
+                  }}
+                  className={`w-12 h-12 rounded-[16px] flex flex-col items-center justify-center transition-all relative group active:scale-90 cursor-pointer ${
+                    isPathfinder && activeSubView !== 'LIVE_EXAM' && activeSubView !== 'PROFILE' && activeSubView !== 'SETTINGS'
+                      ? 'bg-white text-slate-900 shadow-[0_8px_20px_rgba(15,23,42,0.18)] ring-2 ring-[#dc371b]/45 scale-105'
+                      : 'glassy-nav-pill text-slate-600 dark:text-slate-200'
+                  }`}
+                  title="Desbravadores (DBV)"
+                  aria-label="Selecionar Desbravadores"
+                >
+                  <img
+                    src="https://qfpyjavbncijowjvznkg.supabase.co/storage/v1/object/public/App%20DBV%20Tudo/Desbravadores.png"
+                    alt="Brasão Desbravadores"
+                    className="w-5 h-5 object-contain"
+                  />
+                  <span className={`text-[7.5px] font-black uppercase leading-none mt-1 ${
+                    isPathfinder && activeSubView !== 'LIVE_EXAM' && activeSubView !== 'PROFILE' && activeSubView !== 'SETTINGS' ? 'text-[#dc371b]' : ''
+                  }`}>
+                    DBV
+                  </span>
+                </button>
+
+                {/* Botão Aventureiros */}
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleMinistryButtonClick(ClubType.ADVENTURER);
+                  }}
+                  className={`w-12 h-12 rounded-[16px] flex flex-col items-center justify-center transition-all relative group active:scale-90 cursor-pointer ${
+                    !isPathfinder && activeSubView !== 'LIVE_EXAM' && activeSubView !== 'PROFILE' && activeSubView !== 'SETTINGS'
+                      ? 'bg-white text-slate-900 shadow-[0_8px_20px_rgba(15,23,42,0.18)] ring-2 ring-[#800000]/45 scale-105'
+                      : 'glassy-nav-pill text-slate-600 dark:text-slate-200'
+                  }`}
+                  title="Aventureiros (AVT)"
+                  aria-label="Selecionar Aventureiros"
+                >
+                  <img
+                    src="https://qfpyjavbncijowjvznkg.supabase.co/storage/v1/object/public/App%20DBV%20Tudo/Aventureiros/Av_Emblema_A1.png"
+                    alt="Brasão Aventureiros"
+                    className="w-5 h-5 object-contain"
+                  />
+                  <span className={`text-[7.5px] font-black uppercase leading-none mt-1 ${
+                    !isPathfinder && activeSubView !== 'LIVE_EXAM' && activeSubView !== 'PROFILE' && activeSubView !== 'SETTINGS' ? 'text-[#800000]' : ''
+                  }`}>
+                    AVT
+                  </span>
+                </button>
+
+                {/* Botão Prova Ao Vivo */}
+                <div className="pt-2 border-t border-slate-900/10 dark:border-white/10 w-full flex flex-col items-center">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setSelectedSpecialty(null);
+                      setActiveSubView('LIVE_EXAM');
+                    }}
+                    className={`w-12 h-12 rounded-[16px] flex flex-col items-center justify-center transition-all relative group active:scale-90 cursor-pointer ${
+                      activeSubView === 'LIVE_EXAM'
+                        ? 'bg-white text-rose-600 shadow-[0_8px_20px_rgba(15,23,42,0.18)] ring-2 ring-rose-500/45 scale-105'
+                        : 'glassy-nav-pill text-rose-600 dark:text-rose-300'
+                    }`}
+                    title="Prova Ao Vivo (QR Code e Anti-Cola)"
+                    aria-label="Prova Ao Vivo"
+                  >
+                    <QrCode size={17} strokeWidth={2.3} className="group-hover:scale-110 transition-transform" />
+                    <span className="text-[7px] font-black uppercase leading-none mt-1">
+                      Ao Vivo
+                    </span>
+                  </button>
+                </div>
+              </nav>
+            </div>
+
+            {/* Rodapé Compacto: Ajustes + Perfil + Versão */}
+            <div className="pt-3 border-t border-slate-900/10 dark:border-white/10 flex flex-col items-center w-full space-y-2.5">
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  openSettingsInContent();
+                }}
+                className={`w-11 h-11 flex items-center justify-center rounded-[15px] transition-all active:scale-95 group cursor-pointer ${
+                  activeSubView === 'SETTINGS'
+                    ? 'bg-white text-indigo-600 shadow-lg ring-2 ring-indigo-500/40'
+                    : 'glassy-nav-pill text-slate-700 dark:text-slate-100'
+                }`}
+                title="Ajustes"
+                aria-label="Ajustes"
+              >
+                <Settings size={17} className="group-hover:rotate-45 transition-transform duration-300" />
+              </button>
+
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    openProfileInContent();
+                  }}
+                  className={`w-11 h-11 rounded-full overflow-hidden flex items-center justify-center active:scale-95 transition-all cursor-pointer ${
+                    activeSubView === 'PROFILE'
+                      ? 'bg-white text-slate-900 ring-2 ring-indigo-500/60 shadow-lg'
+                      : 'glassy-nav-pill text-slate-600 dark:text-slate-200'
+                  }`}
+                  title={`Perfil: ${userProfile?.nome || 'Meu Perfil'}`}
+                  aria-label="Acessar Perfil"
+                >
+                  {userAvatar ? (
+                    <img src={userAvatar} alt="Foto de Perfil" className="w-full h-full object-cover" />
+                  ) : (
+                    <User size={19} />
+                  )}
+                </button>
+                {isUserLoggedIn && (
+                  <div
+                    className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-emerald-500 border-2 border-white dark:border-slate-900 pointer-events-none z-10 shadow-xs"
+                    title="Conectado"
+                  />
+                )}
               </div>
-            </nav>
-          </div>
+
+              <div className="flex flex-col items-center text-center select-none text-slate-500 dark:text-slate-400 leading-tight">
+                <span className="text-[9px] font-black tracking-wider text-slate-700 dark:text-slate-200 tabular-nums">
+                  v{APP_VERSION}
+                </span>
+              </div>
+            </div>
+          </>
         )}
 
-        {/* Rodapé da Barra Lateral: Ajustes + Versão e Ano */}
-        <div className="pt-3 border-t border-slate-100 dark:border-slate-800/80 flex flex-col items-center w-full">
-          {isSidebarOpen ? (
-            <>
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onOpenSettings?.();
-                }}
-                className="w-full py-2.5 px-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-all active:scale-95 flex items-center gap-2.5 text-xs font-bold shadow-xs group"
-                title="Ajustes"
-                aria-label="Ajustes"
-              >
-                <Settings size={18} className="text-slate-500 dark:text-slate-400 group-hover:rotate-45 transition-transform duration-300" />
-                <span>Ajustes</span>
-              </button>
-              <div className="flex flex-col items-center text-center mt-3 select-none text-slate-400 dark:text-slate-500 leading-tight">
-                <span className="text-[10px] font-black tracking-wider text-slate-600 dark:text-slate-300">
-                  v{APP_VERSION}
-                </span>
-                <span className="text-[8.5px] font-extrabold uppercase tracking-widest mt-0.5">
-                  DBV TUDO • 2024 - 2026
-                </span>
-              </div>
-            </>
-          ) : (
-            <>
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onOpenSettings?.();
-                }}
-                className="w-11 h-11 flex items-center justify-center rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition-all active:scale-95 group"
-                title="Ajustes"
-                aria-label="Ajustes"
-              >
-                <Settings size={18} className="group-hover:rotate-45 transition-transform duration-300" />
-              </button>
-              <div className="flex flex-col items-center text-center mt-2 select-none text-slate-400 dark:text-slate-500 leading-tight">
-                <span className="text-[9px] font-black tracking-wider text-slate-500 dark:text-slate-400">
-                  v{APP_VERSION}
-                </span>
-                <span className="text-[7.5px] font-extrabold uppercase tracking-wider">
-                  2024-2026
-                </span>
-              </div>
-            </>
-          )}
-        </div>
 
         {/* MINIATURA DO PDF POR CIMA DO MENU LATERAL COM FUNDO ESFUMAÇADO */}
         {(activeSubView === 'PDF_VIEWER' || activeSubView === 'DESBRAVA_PLUS_PDF') && (
@@ -14741,8 +15295,12 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
       </aside>
 
       {/* ÁREA DE CONTEÚDO PRINCIPAL (À DIREITA DO MENU NO PC) */}
-      <div className="flex flex-col flex-1 h-full min-w-0 overflow-hidden relative">
-        {activeSubView !== 'BIBLE_BOOKS' && activeSubView !== 'BIBLE_CHAPTERS' && activeSubView !== 'BIBLE_VERSES' && activeSubView !== 'BIBLE_MARKED_VERSES' && activeSubView !== 'BIBLE_MORE' && activeSubView !== 'BIBLE_DICTIONARY' && activeSubView !== 'BIBLE_NOTES' && activeSubView !== 'BIBLE_SETTINGS' && activeSubView !== 'BIBLE_DEVOTIONAL_VIEW' && (
+      <div
+        className={`flex flex-col flex-1 h-full min-w-0 overflow-hidden relative ${
+          isGlassyNav && isSidebarOpen ? 'glassy-desktop-sheet' : ''
+        }`}
+      >
+        {activeSubView !== 'PROFILE' && activeSubView !== 'BIBLE_BOOKS' && activeSubView !== 'BIBLE_CHAPTERS' && activeSubView !== 'BIBLE_VERSES' && activeSubView !== 'BIBLE_MARKED_VERSES' && activeSubView !== 'BIBLE_MORE' && activeSubView !== 'BIBLE_DICTIONARY' && activeSubView !== 'BIBLE_NOTES' && activeSubView !== 'BIBLE_SETTINGS' && activeSubView !== 'BIBLE_DEVOTIONAL_VIEW' && (
           <div className={`px-3.5 sm:px-6 md:px-10 lg:px-12 ${activeSubView === 'MAIN' ? 'pt-2 sm:pt-3 md:pt-3.5 lg:pt-4 pb-1.5 sm:pb-2 md:pb-2' : 'pt-2 sm:pt-4 md:pt-6 lg:pt-7 pb-2 sm:pb-3 md:pb-4'} landscape:py-1.5 landscape:px-4 flex items-center justify-between z-10 bg-transparent transition-colors duration-500`}>
             <div className="w-11 h-11 md:w-12 md:h-12 landscape:w-9 landscape:h-9 flex items-center justify-center flex-shrink-0">
               {activeSubView === 'MAIN' ? (
@@ -14886,16 +15444,22 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                     setActiveSubView('FIELD_TRAINING');
                   } else if (activeSubView === 'VERSION_HISTORY') {
                     setActiveSubView('MAIN');
+                  } else if (activeSubView === 'SETTINGS') {
+                    setActiveSubView(preSpecialSubViewRef.current || 'MAIN');
                   } else {
                     setActiveSubView('MAIN');
                   }
                 }} 
-                className="w-11 h-11 md:w-12 md:h-12 landscape:w-9 landscape:h-9 bg-white dark:bg-slate-800 rounded-2xl shadow-sm text-slate-600 dark:text-slate-200 active:scale-90 transition-all border border-slate-100 dark:border-slate-700 flex items-center justify-center hover:bg-slate-50 dark:hover:bg-slate-700"
+                className={`w-11 h-11 md:w-12 md:h-12 landscape:w-9 landscape:h-9 rounded-2xl active:scale-90 transition-all flex items-center justify-center cursor-pointer ${
+                  isGlassyNav
+                    ? 'glassy-header-btn text-slate-700 dark:text-slate-100'
+                    : 'bg-white dark:bg-slate-800 shadow-sm text-slate-600 dark:text-slate-200 border border-slate-100 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700'
+                }`}
                 title={activeSubView === 'PDF_VIEWER' || activeSubView === 'DESBRAVA_PLUS_PDF' ? "Fechar PDF" : "Voltar"}
                 aria-label={activeSubView === 'PDF_VIEWER' || activeSubView === 'DESBRAVA_PLUS_PDF' ? "Fechar PDF" : "Voltar"}
               >
                 {activeSubView === 'PDF_VIEWER' || activeSubView === 'DESBRAVA_PLUS_PDF' ? (
-                  <X size={22} strokeWidth={2.5} className="landscape:w-4 landscape:h-4 text-slate-700 dark:text-slate-200" />
+                  <X size={22} strokeWidth={2.5} className="landscape:w-4 landscape:h-4 text-slate-700 dark:text-slate-100" />
                 ) : (
                   <ChevronLeft size={22} strokeWidth={2.5} className="landscape:w-4 landscape:h-4" />
                 )}
@@ -14910,6 +15474,8 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                 ? (selectedDesbravaPlusItem?.Nome || 'Visualizador de Documento')
                 : activeSubView === 'VERSION_HISTORY'
                 ? 'Atualizações'
+                : activeSubView === 'SETTINGS'
+                ? 'Ajustes'
                 : (isPathfinder ? 'Desbravadores' : 'Aventureiros')}
             </h2>
             <p className="text-[10px] sm:text-[11px] landscape:text-[9px] font-black text-indigo-600 dark:text-indigo-400 uppercase tracking-[0.2em] mt-1.5 landscape:mt-0.5 truncate">
@@ -14977,8 +15543,12 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
           </div>
           <div className="flex items-center gap-1.5 sm:gap-2 justify-end flex-shrink-0">
             {activeSubView === 'MAIN' && (
-              <button onClick={onOpenProfile} className="w-11 h-11 md:w-12 md:h-12 landscape:w-9 landscape:h-9 bg-white dark:bg-slate-800 rounded-full shadow-sm border border-slate-100 dark:border-slate-700 flex items-center justify-center text-slate-300 overflow-hidden active:scale-90 transition-all md:hidden">
-                {userAvatar ? <img src={userAvatar} className="w-full h-full object-cover" /> : <User size={22} className="landscape:w-4 landscape:h-4" />}
+              <button onClick={onOpenProfile} className={`w-11 h-11 md:w-12 md:h-12 landscape:w-9 landscape:h-9 flex items-center justify-center overflow-hidden active:scale-90 transition-all md:hidden cursor-pointer ${
+                isGlassyNav
+                  ? 'glassy-header-btn rounded-2xl text-slate-600 dark:text-slate-200'
+                  : 'bg-white dark:bg-slate-800 rounded-full shadow-sm border border-slate-100 dark:border-slate-700 text-slate-300'
+              }`}>
+                {userAvatar ? <img src={userAvatar} className="w-full h-full object-cover" alt="Perfil" /> : <User size={22} className="landscape:w-4 landscape:h-4" />}
               </button>
             )}
             {activeSubView === 'VERSION_HISTORY' && (
@@ -14986,7 +15556,11 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                 type="button"
                 onClick={handleManualCheckUpdate}
                 disabled={isCheckingUpdate}
-                className="w-11 h-11 md:w-12 md:h-12 landscape:w-9 landscape:h-9 bg-white dark:bg-slate-800 rounded-2xl shadow-sm text-indigo-600 dark:text-indigo-400 active:scale-90 transition-all border border-slate-100 dark:border-slate-700 flex items-center justify-center hover:bg-indigo-50 dark:hover:bg-slate-700 cursor-pointer disabled:opacity-60"
+                className={`w-11 h-11 md:w-12 md:h-12 landscape:w-9 landscape:h-9 rounded-2xl text-indigo-600 dark:text-indigo-400 active:scale-90 transition-all flex items-center justify-center cursor-pointer disabled:opacity-60 ${
+                  isGlassyNav
+                    ? 'glassy-header-btn'
+                    : 'bg-white dark:bg-slate-800 shadow-sm border border-slate-100 dark:border-slate-700 hover:bg-indigo-50 dark:hover:bg-slate-700'
+                }`}
                 title="Buscar Atualização"
                 aria-label="Buscar Atualização"
               >
@@ -14999,7 +15573,11 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                   <button
                     type="button"
                     onClick={() => setSpecialtySortMode(prev => prev === 'NUMERIC' ? 'ALPHABETICAL' : 'NUMERIC')}
-                    className="w-11 h-11 md:w-12 md:h-12 landscape:w-9 landscape:h-9 bg-white dark:bg-slate-800 rounded-2xl shadow-sm text-slate-600 dark:text-slate-200 active:scale-90 transition-all border border-slate-100 dark:border-slate-700 flex items-center justify-center hover:text-indigo-600 dark:hover:text-indigo-400 hover:border-indigo-200 dark:hover:border-indigo-800 cursor-pointer"
+                    className={`w-11 h-11 md:w-12 md:h-12 landscape:w-9 landscape:h-9 rounded-2xl active:scale-90 transition-all flex items-center justify-center cursor-pointer ${
+                      isGlassyNav
+                        ? 'glassy-header-btn text-slate-700 dark:text-slate-100'
+                        : 'bg-white dark:bg-slate-800 shadow-sm text-slate-600 dark:text-slate-200 border border-slate-100 dark:border-slate-700 hover:text-indigo-600 dark:hover:text-indigo-400 hover:border-indigo-200 dark:hover:border-indigo-800'
+                    }`}
                     title={
                       specialtySortMode === 'NUMERIC'
                         ? 'Ordem numérica ativa (Clique para mudar para ordem alfabética A-Z)'
@@ -15020,7 +15598,11 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                 )}
                 <button 
                   onClick={openSpecialtySearch}
-                  className="w-11 h-11 md:w-12 md:h-12 landscape:w-9 landscape:h-9 bg-white dark:bg-slate-800 rounded-2xl shadow-sm text-slate-500 dark:text-slate-300 active:scale-90 transition-all border border-slate-100 dark:border-slate-700 flex items-center justify-center hover:text-indigo-600 dark:hover:text-indigo-400 hover:border-indigo-200 dark:hover:border-indigo-800"
+                  className={`w-11 h-11 md:w-12 md:h-12 landscape:w-9 landscape:h-9 rounded-2xl active:scale-90 transition-all flex items-center justify-center cursor-pointer ${
+                    isGlassyNav
+                      ? 'glassy-header-btn text-slate-700 dark:text-slate-100'
+                      : 'bg-white dark:bg-slate-800 shadow-sm text-slate-500 dark:text-slate-300 border border-slate-100 dark:border-slate-700 hover:text-indigo-600 dark:hover:text-indigo-400 hover:border-indigo-200 dark:hover:border-indigo-800'
+                  }`}
                   title="Pesquisar Especialidades"
                   aria-label="Pesquisar Especialidades"
                 >
@@ -15031,10 +15613,12 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
             {activeSubView === 'SPECIALTY_DETAILS' && selectedSpecialty && (
               <button 
                 onClick={() => toggleSpecialty(selectedSpecialty.id.toString())}
-                className={`w-11 h-11 md:w-12 md:h-12 landscape:w-9 landscape:h-9 rounded-2xl transition-all active:scale-90 flex items-center justify-center shadow-sm border ${
+                className={`w-11 h-11 md:w-12 md:h-12 landscape:w-9 landscape:h-9 rounded-2xl transition-all active:scale-90 flex items-center justify-center cursor-pointer ${
                   completedSpecialties.includes(selectedSpecialty.id.toString())
-                    ? 'text-red-500 bg-red-50 dark:bg-red-950/40 border-red-200/50 dark:border-red-900/50' 
-                    : 'text-slate-400 dark:text-slate-300 bg-white dark:bg-slate-800 border-slate-100 dark:border-slate-700'
+                    ? 'text-red-500 bg-red-50/90 dark:bg-red-950/60 backdrop-blur-md border border-red-200/70 dark:border-red-800/60 shadow-sm' 
+                    : isGlassyNav
+                    ? 'text-slate-500 dark:text-slate-200 glassy-header-btn'
+                    : 'text-slate-400 dark:text-slate-300 bg-white dark:bg-slate-800 shadow-sm border border-slate-100 dark:border-slate-700'
                 }`}
                 title={completedSpecialties.includes(selectedSpecialty.id.toString()) ? "Remover dos favoritos" : "Adicionar aos favoritos"}
                 aria-label="Favoritar Especialidade"
@@ -15054,8 +15638,8 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
         onPointerDown={() => { userHasScrolledManuallyRef.current = true; isProgrammaticScrollRef.current = false; }}
         style={{ overflowAnchor: 'none' }}
         className={`flex-grow ${
-          activeSubView === 'QUIZ'
-            ? 'overflow-hidden px-2.5 sm:px-5 md:px-8 lg:px-10 py-1 md:py-2 flex flex-col h-full min-h-0'
+          activeSubView === 'QUIZ' || activeSubView === 'PROFILE'
+            ? 'overflow-hidden p-0 flex flex-col h-full min-h-0'
             : activeSubView === 'DESBRAVA_PLUS_PDF' || activeSubView === 'PDF_VIEWER' 
             ? 'overflow-y-auto scrollbar-hide p-0 md:px-6 md:pb-6 lg:px-10 lg:pb-8 flex flex-col h-full min-h-0' 
             : 'overflow-y-auto scrollbar-hide px-3.5 sm:px-5 md:px-8 lg:px-10 py-1.5 md:py-2'
@@ -15323,6 +15907,25 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
             </div>
           </div>
         )}
+        {activeSubView === 'PROFILE' && (
+          <Profile
+            club={club}
+            onBack={(newClub) => {
+              loadProfile();
+              if (newClub && newClub !== club) {
+                onSwitchClub(newClub);
+              }
+              setActiveSubView(preSpecialSubViewRef.current || 'MAIN');
+            }}
+            onLogout={() => onLogout?.()}
+            onOpenAdmin={() => setActiveSubView('BIBLE_ADMIN')}
+          />
+        )}
+        {activeSubView === 'SETTINGS' && settingsNode && (
+          <div className="max-w-3xl mx-auto pb-28 md:pb-8 animate-fade-in">
+            {settingsNode}
+          </div>
+        )}
       </div>
 
       {/* Botão Voltar ao Topo */}
@@ -15376,7 +15979,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
         </div>
       )}
 
-      {activeSubView !== 'VERSION_HISTORY' && activeSubView !== 'DESBRAVA_PLUS_PDF' && activeSubView !== 'PDF_VIEWER' && activeSubView !== 'CERTIFICADOS_GENERATOR' && activeSubView !== 'BIBLE' && activeSubView !== 'BIBLE_BOOKS' && activeSubView !== 'BIBLE_CHAPTERS' && activeSubView !== 'BIBLE_VERSES' && activeSubView !== 'BIBLE_MARKED_VERSES' && activeSubView !== 'BIBLE_MORE' && activeSubView !== 'BIBLE_DICTIONARY' && activeSubView !== 'BIBLE_NOTES' && activeSubView !== 'BIBLE_SETTINGS' && activeSubView !== 'BIBLE_DEVOTIONAL_VIEW' && (
+      {activeSubView !== 'PROFILE' && activeSubView !== 'VERSION_HISTORY' && activeSubView !== 'DESBRAVA_PLUS_PDF' && activeSubView !== 'PDF_VIEWER' && activeSubView !== 'CERTIFICADOS_GENERATOR' && activeSubView !== 'BIBLE' && activeSubView !== 'BIBLE_BOOKS' && activeSubView !== 'BIBLE_CHAPTERS' && activeSubView !== 'BIBLE_VERSES' && activeSubView !== 'BIBLE_MARKED_VERSES' && activeSubView !== 'BIBLE_MORE' && activeSubView !== 'BIBLE_DICTIONARY' && activeSubView !== 'BIBLE_NOTES' && activeSubView !== 'BIBLE_SETTINGS' && activeSubView !== 'BIBLE_DEVOTIONAL_VIEW' && (
         (() => {
           const isNewAreaWithHiddenFloatingMenu =
             activeSubView === 'FIELD_TRAINING' ||
@@ -15392,17 +15995,93 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsFloatingMenuOpenInNewArea(true)}
-                  className="pointer-events-auto w-7 h-7 rounded-full bg-white/75 dark:bg-slate-800/75 hover:bg-white dark:hover:bg-slate-800 backdrop-blur-sm shadow-sm border border-slate-200/60 dark:border-slate-700/60 text-slate-400 dark:text-slate-400 flex items-center justify-center active:scale-90 transition-all cursor-pointer"
+                  className={
+                    isGlassyNav
+                      ? 'pointer-events-auto w-8 h-8 rounded-full glassy-header-btn text-slate-600 dark:text-slate-200 flex items-center justify-center active:scale-90 transition-all cursor-pointer'
+                      : 'pointer-events-auto w-7 h-7 rounded-full bg-white/75 dark:bg-slate-800/75 hover:bg-white dark:hover:bg-slate-800 backdrop-blur-sm shadow-sm border border-slate-200/60 dark:border-slate-700/60 text-slate-400 dark:text-slate-400 flex items-center justify-center active:scale-90 transition-all cursor-pointer'
+                  }
                   title="Ativar menu flutuante"
                   aria-label="Ativar menu flutuante"
                 >
-                  <ChevronUp size={15} strokeWidth={2.5} />
+                  <ChevronUp size={16} strokeWidth={2.5} />
                 </button>
               </div>
             );
           }
 
-          return (
+          return isGlassyNav ? (
+            <div className="absolute bottom-2.5 sm:bottom-3 landscape:bottom-1 left-0 right-0 px-6 landscape:px-4 flex flex-col items-center z-50 pointer-events-none md:hidden">
+              {isNewAreaWithHiddenFloatingMenu && (
+                <button
+                  type="button"
+                  onClick={() => setIsFloatingMenuOpenInNewArea(false)}
+                  className="pointer-events-auto mb-1.5 w-8 h-7 rounded-full glassy-header-btn text-slate-600 dark:text-slate-200 flex items-center justify-center active:scale-90 transition-all cursor-pointer"
+                  title="Ocultar menu flutuante"
+                  aria-label="Ocultar menu flutuante"
+                >
+                  <ChevronDown size={15} strokeWidth={2.5} />
+                </button>
+              )}
+              <div className="glassy-mobile-dock h-[62px] landscape:h-11 w-full max-w-[336px] landscape:max-w-[280px] rounded-[26px] p-1.5 landscape:p-1 flex items-center gap-1.5 pointer-events-auto relative">
+                {/* Aba Desbravadores */}
+                <button
+                  type="button"
+                  onClick={() => handleMinistryButtonClick(ClubType.PATHFINDER)}
+                  className={`relative overflow-hidden flex-1 h-full rounded-[20px] text-[11px] landscape:text-[10px] font-black uppercase tracking-widest transition-all flex items-center justify-center gap-1.5 group cursor-pointer ${
+                    isPathfinder
+                      ? 'bg-white text-slate-900 shadow-[0_6px_18px_rgba(15,23,42,0.16)]'
+                      : 'text-slate-700 dark:text-slate-100 hover:bg-white/25 dark:hover:bg-white/10'
+                  }`}
+                >
+                  <img
+                    src="https://qfpyjavbncijowjvznkg.supabase.co/storage/v1/object/public/App%20DBV%20Tudo/Desbravadores.png"
+                    alt=""
+                    className={`w-5 h-5 landscape:w-4 landscape:h-4 object-contain transition-transform duration-300 group-hover:scale-110 ${
+                      isPathfinder ? 'opacity-100' : 'opacity-75'
+                    }`}
+                  />
+                  <span className="relative z-10">DBV</span>
+                  {isPathfinder && (
+                    <span className="absolute bottom-1 left-1/2 -translate-x-1/2 w-6 h-[3px] rounded-full bg-[#dc371b]" aria-hidden="true" />
+                  )}
+                </button>
+
+                {/* Botão Central Início (Vidro Fosco) */}
+                <button
+                  type="button"
+                  onClick={onBack}
+                  title="Voltar ao Início"
+                  aria-label="Ir para Início"
+                  className="w-11 h-11 landscape:w-8 landscape:h-8 flex-shrink-0 rounded-[18px] glassy-nav-pill flex items-center justify-center text-slate-700 dark:text-white active:scale-90 transition-all cursor-pointer"
+                >
+                  <HomeIcon size={19} strokeWidth={2.3} className="landscape:w-4 landscape:h-4" />
+                </button>
+
+                {/* Aba Aventureiros */}
+                <button
+                  type="button"
+                  onClick={() => handleMinistryButtonClick(ClubType.ADVENTURER)}
+                  className={`relative overflow-hidden flex-1 h-full rounded-[20px] text-[11px] landscape:text-[10px] font-black uppercase tracking-widest transition-all flex items-center justify-center gap-1.5 group cursor-pointer ${
+                    !isPathfinder
+                      ? 'bg-white text-slate-900 shadow-[0_6px_18px_rgba(15,23,42,0.16)]'
+                      : 'text-slate-700 dark:text-slate-100 hover:bg-white/25 dark:hover:bg-white/10'
+                  }`}
+                >
+                  <img
+                    src="https://qfpyjavbncijowjvznkg.supabase.co/storage/v1/object/public/App%20DBV%20Tudo/Aventureiros/Av_Emblema_A1.png"
+                    alt=""
+                    className={`w-5 h-5 landscape:w-4 landscape:h-4 object-contain transition-transform duration-300 group-hover:scale-110 ${
+                      !isPathfinder ? 'opacity-100' : 'opacity-75'
+                    }`}
+                  />
+                  <span className="relative z-10">AVT</span>
+                  {!isPathfinder && (
+                    <span className="absolute bottom-1 left-1/2 -translate-x-1/2 w-6 h-[3px] rounded-full bg-[#800000]" aria-hidden="true" />
+                  )}
+                </button>
+              </div>
+            </div>
+          ) : (
             <div className="absolute bottom-2 sm:bottom-3 landscape:bottom-1 left-0 right-0 px-8 landscape:px-4 flex flex-col items-center z-50 pointer-events-none md:hidden">
               {isNewAreaWithHiddenFloatingMenu && (
                 <button
@@ -15519,7 +16198,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
             </div>
 
             {/* Corpo Rolável do Modal do Trunfo */}
-            {isTrunfoImageZoomed && selectedTrunfoModal.imagem ? (
+            {isTrunfoImageZoomed && selectedTrunfoModal.imagem && !brokenTrunfoImages[`${selectedTrunfoModal.id}_${selectedTrunfoModal.imagem}`] ? (
               <div className="flex-1 overflow-y-auto p-5 sm:p-6 flex flex-col items-center justify-center gap-4 bg-slate-50/80 dark:bg-slate-900/70 scrollbar-hide animate-fade-in">
                 <div
                   onClick={() => setIsTrunfoImageZoomed(false)}
@@ -15530,6 +16209,11 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                     src={getImageUrl(selectedTrunfoModal.imagem)}
                     alt={selectedTrunfoModal.titulo}
                     className="w-64 h-64 sm:w-80 sm:h-80 md:w-96 md:h-96 max-w-full max-h-[56vh] object-contain drop-shadow-xl transition-transform duration-300"
+                    referrerPolicy="no-referrer"
+                    onError={() => {
+                      setBrokenTrunfoImages(prev => ({ ...prev, [`${selectedTrunfoModal.id}_${selectedTrunfoModal.imagem}`]: true }));
+                      setIsTrunfoImageZoomed(false);
+                    }}
                   />
                 </div>
                 <button
@@ -15545,7 +16229,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
               <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5 scrollbar-hide">
                 {/* Destaque da Imagem e Identificação do Trunfo */}
                 <div className="bg-slate-50 dark:bg-slate-900/60 rounded-[26px] p-4 sm:p-5 border border-slate-200/70 dark:border-slate-700/60 flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left">
-                  {selectedTrunfoModal.imagem && (
+                  {selectedTrunfoModal.imagem && !brokenTrunfoImages[`${selectedTrunfoModal.id}_${selectedTrunfoModal.imagem}`] ? (
                     <button
                       type="button"
                       onClick={() => setIsTrunfoImageZoomed(true)}
@@ -15556,11 +16240,17 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                         src={getImageUrl(selectedTrunfoModal.imagem)}
                         alt={selectedTrunfoModal.titulo}
                         className="w-full h-full object-contain drop-shadow-sm group-hover:scale-105 transition-transform duration-300"
+                        referrerPolicy="no-referrer"
+                        onError={() => setBrokenTrunfoImages(prev => ({ ...prev, [`${selectedTrunfoModal.id}_${selectedTrunfoModal.imagem}`]: true }))}
                       />
                       <span className="absolute bottom-1.5 right-1.5 w-7 h-7 rounded-xl bg-slate-900/75 group-hover:bg-teal-600 text-white flex items-center justify-center shadow-md transition-colors">
                         <ZoomIn size={14} />
                       </span>
                     </button>
+                  ) : (
+                    <div className="w-28 h-28 sm:w-32 sm:h-32 bg-white dark:bg-slate-800 rounded-2xl p-2.5 flex items-center justify-center border border-slate-200/80 dark:border-slate-700 shadow-sm shrink-0">
+                      <Trophy size={40} className="text-teal-500 opacity-60" />
+                    </div>
                   )}
 
                   <div className="flex-1 min-w-0 space-y-2.5">

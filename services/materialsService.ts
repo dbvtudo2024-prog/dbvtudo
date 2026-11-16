@@ -24,9 +24,9 @@ export const OFFICIAL_COREL_EMBLEMS: CorelEmblemItem[] = [
     ministry: 'DBV',
     dimensions: '7,0 × 7,5 cm (Manga Direita) • 30 × 30 cm (Bandeira Oficial)',
     colorsSpec: 'Vermelho (C:0 M:100 Y:100 K:0) • Amarelo Ouro (C:0 M:10 Y:100 K:0) • Azul (C:100 M:80 Y:0 K:0) • Branco',
-    imageUrl: 'https://mda.wiki.br/site/@imgs_wiki/imagem@emblema_d1.svg',
+    imageUrl: 'https://api.mda.wiki.br/media/articles/1045362926ec98b286072f4018e166f5b393257293d930ab507dcf3a74de4fa3.svg',
     corelPortalUrl: 'https://downloads.adventistas.org/pt/desbravadores/logomarcas/logos-abertos-desbravadores/',
-    directSvgUrl: 'https://mda.wiki.br/site/@imgs_wiki/imagem@emblema_d1.svg'
+    directSvgUrl: 'https://api.mda.wiki.br/media/articles/1045362926ec98b286072f4018e166f5b393257293d930ab507dcf3a74de4fa3.svg'
   },
   {
     id: 'corel_dbv_d2',
@@ -115,10 +115,10 @@ export const OFFICIAL_COREL_EMBLEMS: CorelEmblemItem[] = [
     ministry: 'AVT',
     dimensions: '7,0 × 6,5 cm (Manga Direita) • 29 × 27 cm (Bandeira Oficial)',
     colorsSpec: 'Azul Marinho • Borda Vinho/Cereja • Fundo Branco • Estrela das 4 Classes ao centro',
-    imageUrl: 'https://mda.wiki.br/site/@imgs_wiki/imagem@emblema_a1.svg',
+    imageUrl: 'https://api.mda.wiki.br/media/articles/2a64b2225762cf302b5125d17cf36fcd53f59193ba82b75c9ee9b51ec10654fe.svg',
     corelPortalUrl: 'https://downloads.adventistas.org/pt/aventureiros/logomarcas/logos-aberto-aventureiros/',
     directCdrUrl: 'https://wp.logos-download.com/wp-content/uploads/2022/01/Clube_de_Aventureiros_Logo.cdr?dl',
-    directSvgUrl: 'https://mda.wiki.br/site/@imgs_wiki/imagem@emblema_a1.svg'
+    directSvgUrl: 'https://api.mda.wiki.br/media/articles/2a64b2225762cf302b5125d17cf36fcd53f59193ba82b75c9ee9b51ec10654fe.svg'
   },
   {
     id: 'corel_avt_a2',
@@ -128,7 +128,7 @@ export const OFFICIAL_COREL_EMBLEMS: CorelEmblemItem[] = [
     ministry: 'AVT',
     dimensions: '10,5 × 7,5 cm (Lenço Aventureiro) • 6,5 × 4,5 cm (Manga Esquerda)',
     colorsSpec: 'Globo Oval com Borda Vinho/Cereja • Traços Dourados • Emblema A1 Central',
-    imageUrl: 'https://mda.wiki.br/site/@imgs_wiki/imagem@emblema_a2.png',
+    imageUrl: 'https://api.mda.wiki.br/media/articles/f776a83e03b205eecdbf2a4f2641cf895c31f6ca4d70deb83f7975d77e12c855.png',
     corelPortalUrl: 'https://downloads.adventistas.org/pt/aventureiros/logomarcas/logos-aberto-aventureiros/'
   },
   {
@@ -139,7 +139,7 @@ export const OFFICIAL_COREL_EMBLEMS: CorelEmblemItem[] = [
     ministry: 'AVT',
     dimensions: '5,0 cm (Boné Oficial) • 2,5 cm (Prendedor de Lenço e Fivela)',
     colorsSpec: 'Borda Vinho/Cereja • Fundo Branco • Símbolos das 4 Classes Coloridos',
-    imageUrl: 'https://mda.wiki.br/site/@imgs_wiki/imagem@emblema_a3.jpeg',
+    imageUrl: 'https://api.mda.wiki.br/media/articles/bd779e5425025d23411773104d52da32046320700ff06e4884451d76b236f9a9.jpg',
     corelPortalUrl: 'https://downloads.adventistas.org/pt/aventureiros/logomarcas/logos-aberto-aventureiros/'
   },
   {
@@ -150,7 +150,7 @@ export const OFFICIAL_COREL_EMBLEMS: CorelEmblemItem[] = [
     ministry: 'AVT',
     dimensions: 'Ponta inferior da Faixa de Especialidades e Uniforme B de Aventureiros',
     colorsSpec: 'Borda Vinho • Fundo Branco • Emblema A3 Central',
-    imageUrl: 'https://mda.wiki.br/site/@imgs_wiki/imagem@emblema_a4.jpeg',
+    imageUrl: 'https://api.mda.wiki.br/media/articles/f18413769d06c59c9750143580f54b9ae1e68a37dd2a371b1d26dc067ae42e5b.jpg',
     corelPortalUrl: 'https://downloads.adventistas.org/pt/aventureiros/logomarcas/logos-aberto-aventureiros/'
   },
   {
@@ -161,7 +161,7 @@ export const OFFICIAL_COREL_EMBLEMS: CorelEmblemItem[] = [
     ministry: 'AVT',
     dimensions: 'Proporção 1:1 escalável em curvas para qualquer aplicação monocromática',
     colorsSpec: 'Preto 100% (K:100) ou Vinho 100% ou Vazado Negativo',
-    imageUrl: 'https://mda.wiki.br/site/@imgs_wiki/imagem@emblema_a5.jpeg',
+    imageUrl: 'https://api.mda.wiki.br/media/articles/49deb915c72008e7629996ec721d90b582707ab0df0565d923ab64ecac3ecb0f.jpg',
     corelPortalUrl: 'https://downloads.adventistas.org/pt/aventureiros/logomarcas/logos-aberto-aventureiros/'
   },
   {
@@ -172,7 +172,7 @@ export const OFFICIAL_COREL_EMBLEMS: CorelEmblemItem[] = [
     ministry: 'AVT',
     dimensions: '10,0 × 7,0 cm (Lenço de Líder) • 7,0 × 5,0 cm (Manga Esquerda)',
     colorsSpec: 'Azul Celeste, Laranja, Azul Marinho e Vinho + Borda Ouro',
-    imageUrl: 'https://mda.wiki.br/site/@imgs_wiki/imagem@emblema_l_a1.png',
+    imageUrl: 'https://api.mda.wiki.br/media/articles/feca672bccee1fdf6c83bd76daf67bcd5d15b88c4aabbb28f4206e2ef0547764.png',
     corelPortalUrl: 'https://downloads.adventistas.org/pt/aventureiros/logomarcas/logos-aberto-aventureiros/'
   }
 ];

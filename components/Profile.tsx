@@ -3505,16 +3505,16 @@ const Profile: React.FC<ProfileProps> = ({ club, onBack, onLogout, onOpenAdmin }
             <div className="absolute bottom-10 left-10 w-52 h-52 bg-black rounded-full blur-3xl"></div>
           </div>
 
-          <div className="relative z-10 max-w-7xl mx-auto flex flex-col md:flex-row md:items-center md:justify-between gap-6">
+          <div className="relative z-10 max-w-7xl mx-auto flex flex-col xl:flex-row xl:items-center xl:justify-between gap-5 xl:gap-6">
             {/* LADO ESQUERDO: Foto, Nome e Função */}
-            <div className="flex items-center gap-4 sm:gap-5 min-w-0">
+            <div className="flex items-start sm:items-center gap-3.5 sm:gap-5 min-w-0 flex-1">
               {/* Foto de Perfil com Botão de Editar */}
               <div className="relative shrink-0">
-                <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-[28px] border-4 border-white/90 dark:border-slate-800 shadow-2xl overflow-hidden bg-slate-100 dark:bg-slate-800 transition-all flex items-center justify-center">
+                <div className="w-20 h-20 sm:w-24 sm:h-24 lg:w-28 lg:h-28 rounded-[24px] sm:rounded-[28px] border-4 border-white/90 dark:border-slate-800 shadow-2xl overflow-hidden bg-slate-100 dark:bg-slate-800 transition-all flex items-center justify-center">
                   {userData.avatar ? (
                     <img src={userData.avatar} className="w-full h-full object-cover" alt="Avatar" />
                   ) : (
-                    <User size={44} className="text-slate-300 dark:text-slate-600" />
+                    <User size={40} className="text-slate-300 dark:text-slate-600" />
                   )}
                 </div>
                 <button
@@ -3529,13 +3529,13 @@ const Profile: React.FC<ProfileProps> = ({ club, onBack, onLogout, onOpenAdmin }
 
               {/* Nome e Função */}
               <div className="min-w-0 flex-1 text-white">
-                <div className="flex items-center gap-2.5 flex-wrap">
-                  <h2 className="text-xl sm:text-2xl lg:text-3xl font-black tracking-tight text-white leading-tight drop-shadow-sm uppercase truncate">
+                <div className="flex items-baseline gap-2.5 flex-wrap">
+                  <h2 className="text-lg sm:text-2xl lg:text-[26px] font-black tracking-tight text-white leading-snug drop-shadow-sm uppercase break-words">
                     {userData.name}
                   </h2>
                   {userAge !== null ? (
                     <span 
-                      className="text-base sm:text-xl font-black text-white/95 bg-white/20 backdrop-blur-md px-2.5 py-0.5 rounded-xl border border-white/25 shadow-xs select-none" 
+                      className="text-sm sm:text-lg font-black text-white/95 bg-white/20 backdrop-blur-md px-2.5 py-0.5 rounded-xl border border-white/25 shadow-xs select-none shrink-0 tabular-nums" 
                       title={`Idade: ${userAge} anos`}
                     >
                       {userAge}
@@ -3544,7 +3544,7 @@ const Profile: React.FC<ProfileProps> = ({ club, onBack, onLogout, onOpenAdmin }
                     <button
                       type="button"
                       onClick={() => setIsEditing(true)}
-                      className="text-xs sm:text-sm font-black text-amber-200 bg-black/35 hover:bg-black/50 border border-amber-300/40 px-2.5 py-1 rounded-xl shadow-xs transition-all active:scale-95 flex items-center gap-1 cursor-pointer select-none"
+                      className="text-xs sm:text-sm font-black text-amber-200 bg-black/35 hover:bg-black/50 border border-amber-300/40 px-2.5 py-1 rounded-xl shadow-xs transition-all active:scale-95 flex items-center gap-1 cursor-pointer select-none shrink-0"
                       title="Clique para adicionar sua data de nascimento e calcular a idade"
                     >
                       <Calendar size={13} className="text-amber-300" />
@@ -3555,21 +3555,21 @@ const Profile: React.FC<ProfileProps> = ({ club, onBack, onLogout, onOpenAdmin }
                 
                 <div className="flex items-center gap-2 mt-2 flex-wrap">
                   {/* Função / Cargo */}
-                  <span className="px-3 py-1 bg-white/20 backdrop-blur-md rounded-full text-[11px] font-black uppercase tracking-wider text-white border border-white/25 inline-flex items-center gap-1.5 shadow-xs">
-                    <Briefcase size={12} strokeWidth={2.5} />
+                  <span className="px-3 py-1 bg-white/20 backdrop-blur-md rounded-xl text-[11px] font-black uppercase tracking-wider text-white border border-white/25 inline-flex items-center gap-1.5 shadow-xs text-left leading-tight">
+                    <Briefcase size={12} strokeWidth={2.5} className="shrink-0" />
                     <span>{userData.cargo || 'Membro'}</span>
                   </span>
 
                   {/* Ministério / Tipo */}
-                  <span className="px-2.5 py-1 bg-black/25 backdrop-blur-md rounded-full text-[10px] font-bold uppercase tracking-wider text-white/90 border border-white/10">
+                  <span className="px-2.5 py-1 bg-black/25 backdrop-blur-md rounded-xl text-[10px] font-bold uppercase tracking-wider text-white/90 border border-white/10 shrink-0">
                     {userData.tipo}
                   </span>
                 </div>
               </div>
             </div>
 
-            {/* DEMAIS INFORMAÇÕES AO LADO (LADO DIREITO - 2 colunas responsivas para celular e desktop não ficarem longos) */}
-            <div className="grid grid-cols-2 gap-2 sm:gap-2.5 md:w-[480px] lg:w-[540px] shrink-0">
+            {/* DEMAIS INFORMAÇÕES AO LADO (Empilhado em 2 colunas até lg e ao lado em xl+) */}
+            <div className="grid grid-cols-2 gap-2 sm:gap-2.5 w-full xl:w-[440px] 2xl:w-[500px] shrink-0">
               {/* Clube */}
               <div className="bg-white/15 dark:bg-black/25 backdrop-blur-md border border-white/20 dark:border-white/10 rounded-2xl p-2 sm:p-3 flex items-center gap-2 sm:gap-2.5 text-white shadow-xs min-w-0">
                 <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-white/20 text-white flex items-center justify-center shrink-0">
