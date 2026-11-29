@@ -111,13 +111,68 @@ html.dark .glassy-sidebar-shell {
   }
 
   .glassy-desktop-sheet {
+    position: relative;
+    isolation: isolate;
     background: var(--glassy-sheet-bg);
     border-radius: 20px;
     box-shadow: -8px 0 28px rgba(15, 23, 42, 0.08);
   }
 
+  .glassy-desktop-sheet::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    z-index: -1;
+    background-image: radial-gradient(
+      circle at 50% 50%,
+      rgba(var(--app-accent-rgb, 220, 160, 72), 0.24) 0%,
+      rgba(var(--app-accent-rgb, 220, 160, 72), 0.12) 30%,
+      rgba(var(--app-accent-rgb, 220, 160, 72), 0.04) 58%,
+      transparent 86%
+    );
+    transition: background 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .glassy-desktop-sheet::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    z-index: -1;
+    background-image:
+      linear-gradient(to right, rgba(var(--app-accent-rgb, 220, 160, 72), 0.15) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(var(--app-accent-rgb, 220, 160, 72), 0.15) 1px, transparent 1px),
+      linear-gradient(to right, rgba(15, 23, 42, 0.04) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(15, 23, 42, 0.04) 1px, transparent 1px);
+    background-size: 32px 32px;
+    background-position: center center;
+    -webkit-mask-image: radial-gradient(circle at 50% 50%, rgba(0, 0, 0, 0.9) 0%, rgba(0, 0, 0, 0.5) 56%, rgba(0, 0, 0, 0.06) 94%);
+    mask-image: radial-gradient(circle at 50% 50%, rgba(0, 0, 0, 0.9) 0%, rgba(0, 0, 0, 0.5) 56%, rgba(0, 0, 0, 0.06) 94%);
+  }
+
   html.dark .glassy-desktop-sheet {
     box-shadow: -10px 0 32px rgba(2, 6, 23, 0.55);
+  }
+
+  html.dark .glassy-desktop-sheet::before {
+    background-image: radial-gradient(
+      circle at 50% 50%,
+      rgba(var(--app-accent-rgb, 220, 160, 72), 0.30) 0%,
+      rgba(var(--app-accent-rgb, 220, 160, 72), 0.16) 28%,
+      rgba(var(--app-accent-rgb, 220, 160, 72), 0.06) 56%,
+      transparent 84%
+    );
+  }
+
+  html.dark .glassy-desktop-sheet::after {
+    background-image:
+      linear-gradient(to right, rgba(var(--app-accent-rgb, 220, 160, 72), 0.08) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(var(--app-accent-rgb, 220, 160, 72), 0.08) 1px, transparent 1px);
+    -webkit-mask-image: radial-gradient(circle at 50% 50%, rgba(0, 0, 0, 0.85) 0%, rgba(0, 0, 0, 0.42) 55%, rgba(0, 0, 0, 0.04) 94%);
+    mask-image: radial-gradient(circle at 50% 50%, rgba(0, 0, 0, 0.85) 0%, rgba(0, 0, 0, 0.42) 55%, rgba(0, 0, 0, 0.04) 94%);
   }
 }
 
@@ -236,15 +291,62 @@ html.dark .glassy-header-btn {
 }
 
 /* Botões e cartões internos no estilo Glassy (ativos quando data-nav-style="glassy") */
+html[data-nav-style="glassy"] .glass-tint-blue    { --glass-rgb: 37, 99, 235;  --glass-ink-rgb: 29, 78, 216; }
+html[data-nav-style="glassy"] .glass-tint-indigo  { --glass-rgb: 79, 70, 229;  --glass-ink-rgb: 67, 56, 202; }
+html[data-nav-style="glassy"] .glass-tint-red     { --glass-rgb: 220, 38, 38;  --glass-ink-rgb: 185, 28, 28; }
+html[data-nav-style="glassy"] .glass-tint-crimson { --glass-rgb: 136, 19, 55;  --glass-ink-rgb: 128, 0, 0; }
+html[data-nav-style="glassy"] .glass-tint-amber   { --glass-rgb: 217, 119, 6;  --glass-ink-rgb: 180, 83, 9; }
+html[data-nav-style="glassy"] .glass-tint-orange  { --glass-rgb: 234, 88, 12;  --glass-ink-rgb: 194, 65, 12; }
+html[data-nav-style="glassy"] .glass-tint-purple  { --glass-rgb: 124, 58, 237; --glass-ink-rgb: 109, 40, 217; }
+html[data-nav-style="glassy"] .glass-tint-rose    { --glass-rgb: 225, 29, 72;  --glass-ink-rgb: 190, 18, 60; }
+html[data-nav-style="glassy"] .glass-tint-fuchsia { --glass-rgb: 192, 38, 211; --glass-ink-rgb: 162, 28, 175; }
+html[data-nav-style="glassy"] .glass-tint-emerald { --glass-rgb: 5, 150, 105;  --glass-ink-rgb: 4, 120, 87; }
+html[data-nav-style="glassy"] .glass-tint-teal    { --glass-rgb: 13, 148, 136; --glass-ink-rgb: 15, 118, 110; }
+html[data-nav-style="glassy"] .glass-tint-slate   { --glass-rgb: 71, 85, 105;  --glass-ink-rgb: 51, 65, 85; }
+
 html[data-nav-style="glassy"] .glassy-gradient-card {
   position: relative;
-  border-color: rgba(255, 255, 255, 0.38);
+  isolation: isolate;
+  background-image: linear-gradient(
+    145deg,
+    rgba(var(--glass-rgb, 79, 70, 229), 0.15) 0%,
+    rgba(255, 255, 255, 0.50) 52%,
+    rgba(var(--glass-rgb, 79, 70, 229), 0.21) 100%
+  ) !important;
+  background-color: rgba(255, 255, 255, 0.34) !important;
+  border-color: rgba(var(--glass-rgb, 79, 70, 229), 0.28) !important;
+  color: #0f172a !important;
   box-shadow:
-    inset 0 1px 1px rgba(255, 255, 255, 0.46),
-    inset 0 -2px 6px rgba(0, 0, 0, 0.14),
-    0 12px 26px -6px rgba(15, 23, 42, 0.22);
-  backdrop-filter: blur(18px) saturate(165%);
-  -webkit-backdrop-filter: blur(18px) saturate(165%);
+    inset 0 1px 1px rgba(255, 255, 255, 0.92),
+    inset 0 -1px 4px rgba(var(--glass-rgb, 79, 70, 229), 0.08),
+    0 10px 24px -8px rgba(var(--glass-rgb, 79, 70, 229), 0.16),
+    0 4px 12px rgba(15, 23, 42, 0.04) !important;
+  backdrop-filter: blur(22px) saturate(155%);
+  -webkit-backdrop-filter: blur(22px) saturate(155%);
+}
+
+html[data-nav-style="glassy"] .glassy-gradient-card:hover {
+  background-image: linear-gradient(
+    145deg,
+    rgba(var(--glass-rgb, 79, 70, 229), 0.21) 0%,
+    rgba(255, 255, 255, 0.60) 52%,
+    rgba(var(--glass-rgb, 79, 70, 229), 0.27) 100%
+  ) !important;
+  border-color: rgba(var(--glass-rgb, 79, 70, 229), 0.42) !important;
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 1),
+    inset 0 -1px 4px rgba(var(--glass-rgb, 79, 70, 229), 0.10),
+    0 14px 30px -8px rgba(var(--glass-rgb, 79, 70, 229), 0.22),
+    0 6px 16px rgba(15, 23, 42, 0.06) !important;
+}
+
+html[data-nav-style="glassy"] .glassy-gradient-card > :not(.absolute) {
+  position: relative;
+  z-index: 2;
+}
+
+html[data-nav-style="glassy"] .glassy-gradient-card > .absolute {
+  z-index: 1;
 }
 
 html[data-nav-style="glassy"] .glassy-gradient-card::after {
@@ -253,89 +355,278 @@ html[data-nav-style="glassy"] .glassy-gradient-card::after {
   inset: 0;
   border-radius: inherit;
   pointer-events: none;
+  z-index: 3;
   background: linear-gradient(
-    155deg,
-    rgba(255, 255, 255, 0.24) 0%,
-    rgba(255, 255, 255, 0.05) 36%,
+    145deg,
+    rgba(255, 255, 255, 0.45) 0%,
+    rgba(255, 255, 255, 0.12) 28%,
+    transparent 54%
+  );
+}
+
+/* Contraste cristalino nos textos, ícones e marcas d'água no modo claro Glassy */
+html:not(.dark)[data-nav-style="glassy"] .glassy-gradient-card .text-white,
+html:not(.dark)[data-nav-style="glassy"] .glassy-gradient-card h3:not(.text-amber-500),
+html:not(.dark)[data-nav-style="glassy"] .glassy-gradient-card h4:not(.text-amber-500) {
+  color: #0f172a !important;
+  text-shadow: none !important;
+}
+
+html:not(.dark)[data-nav-style="glassy"] .glassy-gradient-card > span,
+html:not(.dark)[data-nav-style="glassy"] .glassy-gradient-card > svg {
+  color: rgb(var(--glass-ink-rgb, var(--glass-rgb, 51, 65, 85))) !important;
+}
+
+html:not(.dark)[data-nav-style="glassy"] .glassy-gradient-card .text-indigo-300,
+html:not(.dark)[data-nav-style="glassy"] .glassy-gradient-card .text-amber-300 {
+  color: rgb(var(--glass-ink-rgb, var(--glass-rgb, 67, 56, 202))) !important;
+}
+
+html:not(.dark)[data-nav-style="glassy"] .glassy-gradient-card .text-white\/80,
+html:not(.dark)[data-nav-style="glassy"] .glassy-gradient-card .text-white\/85,
+html:not(.dark)[data-nav-style="glassy"] .glassy-gradient-card .text-white\/90 {
+  color: rgba(15, 23, 42, 0.65) !important;
+}
+
+html:not(.dark)[data-nav-style="glassy"] .glassy-gradient-card .text-white\/15,
+html:not(.dark)[data-nav-style="glassy"] .glassy-gradient-card .text-white\/10 {
+  color: rgba(var(--glass-rgb, 71, 85, 105), 0.14) !important;
+}
+
+html:not(.dark)[data-nav-style="glassy"] .glassy-gradient-card .bg-white\/20,
+html:not(.dark)[data-nav-style="glassy"] .glassy-gradient-card .bg-white\/25,
+html:not(.dark)[data-nav-style="glassy"] .glassy-gradient-card .bg-white\/10 {
+  background-color: rgba(var(--glass-rgb, 71, 85, 105), 0.14) !important;
+  border-color: rgba(var(--glass-rgb, 71, 85, 105), 0.24) !important;
+  color: rgb(var(--glass-ink-rgb, var(--glass-rgb, 51, 65, 85))) !important;
+}
+
+html:not(.dark)[data-nav-style="glassy"] .glassy-gradient-card .bg-white\/20 svg,
+html:not(.dark)[data-nav-style="glassy"] .glassy-gradient-card .bg-white\/25 svg,
+html:not(.dark)[data-nav-style="glassy"] .glassy-gradient-card .text-amber-200,
+html:not(.dark)[data-nav-style="glassy"] .glassy-gradient-card .text-indigo-400 {
+  color: rgb(var(--glass-ink-rgb, var(--glass-rgb, 51, 65, 85))) !important;
+}
+
+/* Vidro translúcido fumê colorido no modo escuro Glassy */
+html.dark[data-nav-style="glassy"] .glassy-gradient-card {
+  background-image: linear-gradient(
+    145deg,
+    rgba(var(--glass-rgb, 99, 102, 241), 0.22) 0%,
+    rgba(15, 23, 42, 0.44) 54%,
+    rgba(var(--glass-rgb, 99, 102, 241), 0.15) 100%
+  ) !important;
+  background-color: rgba(15, 23, 42, 0.26) !important;
+  border-color: rgba(var(--glass-rgb, 255, 255, 255), 0.34) !important;
+  color: #f8fafc !important;
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.24),
+    inset 0 -2px 8px rgba(2, 6, 23, 0.28),
+    0 12px 28px -8px rgba(2, 6, 23, 0.48) !important;
+}
+
+html.dark[data-nav-style="glassy"] .glassy-gradient-card:hover {
+  background-image: linear-gradient(
+    145deg,
+    rgba(var(--glass-rgb, 99, 102, 241), 0.30) 0%,
+    rgba(15, 23, 42, 0.38) 54%,
+    rgba(var(--glass-rgb, 99, 102, 241), 0.22) 100%
+  ) !important;
+  border-color: rgba(var(--glass-rgb, 255, 255, 255), 0.48) !important;
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.34),
+    inset 0 -2px 8px rgba(2, 6, 23, 0.32),
+    0 16px 32px -8px rgba(2, 6, 23, 0.56) !important;
+}
+
+html.dark[data-nav-style="glassy"] .glassy-gradient-card::after {
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.14) 0%,
+    rgba(255, 255, 255, 0.03) 34%,
     transparent 58%
   );
 }
 
-html[data-nav-style="glassy"] .glassy-gradient-card:hover {
-  border-color: rgba(255, 255, 255, 0.56);
-  box-shadow:
-    inset 0 1px 1px rgba(255, 255, 255, 0.6),
-    inset 0 -2px 6px rgba(0, 0, 0, 0.14),
-    0 16px 32px -6px rgba(15, 23, 42, 0.28);
-}
-
-html.dark[data-nav-style="glassy"] .glassy-gradient-card {
-  border-color: rgba(255, 255, 255, 0.22);
-  box-shadow:
-    inset 0 1px 1px rgba(255, 255, 255, 0.30),
-    inset 0 -2px 8px rgba(0, 0, 0, 0.34),
-    0 14px 30px -6px rgba(2, 6, 23, 0.55);
+html.dark[data-nav-style="glassy"] .glassy-gradient-card .bg-white\/20,
+html.dark[data-nav-style="glassy"] .glassy-gradient-card .bg-white\/25 {
+  background-color: rgba(var(--glass-rgb, 255, 255, 255), 0.24) !important;
+  border-color: rgba(255, 255, 255, 0.22) !important;
 }
 
 html[data-nav-style="glassy"] .glassy-surface-card {
   background: linear-gradient(
     145deg,
-    rgba(255, 255, 255, 0.86) 0%,
-    rgba(241, 245, 249, 0.68) 100%
-  );
-  backdrop-filter: blur(18px) saturate(160%);
-  -webkit-backdrop-filter: blur(18px) saturate(160%);
+    rgba(255, 255, 255, 0.62) 0%,
+    rgba(241, 245, 249, 0.42) 100%
+  ) !important;
+  backdrop-filter: blur(20px) saturate(155%);
+  -webkit-backdrop-filter: blur(20px) saturate(155%);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.94),
-    0 8px 22px rgba(15, 23, 42, 0.06);
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    0 8px 22px rgba(15, 23, 42, 0.05);
 }
 
 html[data-nav-style="glassy"] .glassy-surface-card:hover {
   background: linear-gradient(
     145deg,
-    rgba(255, 255, 255, 0.96) 0%,
-    rgba(248, 250, 252, 0.84) 100%
-  );
+    rgba(255, 255, 255, 0.78) 0%,
+    rgba(248, 250, 252, 0.58) 100%
+  ) !important;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 1),
-    0 12px 28px rgba(15, 23, 42, 0.09);
+    0 12px 28px rgba(15, 23, 42, 0.08);
 }
 
 html.dark[data-nav-style="glassy"] .glassy-surface-card {
   background: linear-gradient(
     145deg,
-    rgba(30, 41, 59, 0.78) 0%,
-    rgba(15, 23, 42, 0.62) 100%
-  );
+    rgba(30, 41, 59, 0.52) 0%,
+    rgba(15, 23, 42, 0.36) 100%
+  ) !important;
+  backdrop-filter: blur(20px) saturate(145%);
+  -webkit-backdrop-filter: blur(20px) saturate(145%);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.14),
-    0 10px 24px rgba(2, 6, 23, 0.36);
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 10px 24px rgba(2, 6, 23, 0.34);
 }
 
 html.dark[data-nav-style="glassy"] .glassy-surface-card:hover {
   background: linear-gradient(
     145deg,
-    rgba(36, 49, 70, 0.88) 0%,
-    rgba(19, 28, 46, 0.74) 100%
-  );
+    rgba(36, 49, 70, 0.64) 0%,
+    rgba(19, 28, 46, 0.48) 100%
+  ) !important;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.22),
-    0 14px 28px rgba(2, 6, 23, 0.45);
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    0 14px 28px rgba(2, 6, 23, 0.42);
 }
 
 html[data-nav-style="glassy"] .glassy-pill-chip {
-  background: rgba(241, 245, 249, 0.78);
-  backdrop-filter: blur(12px) saturate(150%);
-  -webkit-backdrop-filter: blur(12px) saturate(150%);
+  background: rgba(241, 245, 249, 0.64);
+  backdrop-filter: blur(14px) saturate(145%);
+  -webkit-backdrop-filter: blur(14px) saturate(145%);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.85),
     0 3px 10px rgba(15, 23, 42, 0.05);
 }
 
 html.dark[data-nav-style="glassy"] .glassy-pill-chip {
-  background: rgba(30, 41, 59, 0.68);
+  background: rgba(30, 41, 59, 0.48);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.15),
     0 4px 12px rgba(2, 6, 23, 0.28);
 }
 
+/* Cartão Glassy de Login / Cadastro e Animação de Transição */
+.glassy-auth-card {
+  position: relative;
+  background: linear-gradient(
+    148deg,
+    rgba(255, 255, 255, 0.28) 0%,
+    rgba(255, 255, 255, 0.12) 52%,
+    rgba(248, 250, 252, 0.22) 100%
+  );
+  backdrop-filter: blur(8px) saturate(145%);
+  -webkit-backdrop-filter: blur(8px) saturate(145%);
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.85),
+    inset 0 -1px 4px rgba(15, 23, 42, 0.04),
+    0 24px 60px -12px rgba(15, 23, 42, 0.14),
+    0 0 0 1px rgba(15, 23, 42, 0.04);
+}
+
+html.dark .glassy-auth-card {
+  background: linear-gradient(
+    148deg,
+    rgba(30, 41, 59, 0.28) 0%,
+    rgba(15, 23, 42, 0.16) 54%,
+    rgba(10, 15, 28, 0.26) 100%
+  );
+  backdrop-filter: blur(9px) saturate(145%);
+  -webkit-backdrop-filter: blur(9px) saturate(145%);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.20),
+    inset 0 -2px 10px rgba(2, 6, 23, 0.28),
+    0 28px 64px -12px rgba(2, 6, 23, 0.56);
+}
+
+.glassy-auth-input {
+  background: rgba(255, 255, 255, 0.34);
+  backdrop-filter: blur(8px) saturate(135%);
+  -webkit-backdrop-filter: blur(8px) saturate(135%);
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  box-shadow:
+    inset 0 1px 2px rgba(15, 23, 42, 0.04),
+    0 2px 8px rgba(15, 23, 42, 0.03);
+}
+
+.glassy-auth-input:focus {
+  background: rgba(255, 255, 255, 0.60);
+}
+
+html.dark .glassy-auth-input {
+  background: rgba(15, 23, 42, 0.30);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    inset 0 1px 2px rgba(2, 6, 23, 0.30),
+    0 2px 8px rgba(2, 6, 23, 0.18);
+}
+
+html.dark .glassy-auth-input:focus {
+  background: rgba(15, 23, 42, 0.52);
+}
+
+@keyframes authSlideFromRight {
+  0% {
+    opacity: 0;
+    transform: perspective(1200px) translateX(34px) rotateY(-8deg) scale(0.96);
+    filter: blur(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(1200px) translateX(0) rotateY(0deg) scale(1);
+    filter: blur(0px);
+  }
+}
+
+@keyframes authSlideFromLeft {
+  0% {
+    opacity: 0;
+    transform: perspective(1200px) translateX(-34px) rotateY(8deg) scale(0.96);
+    filter: blur(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(1200px) translateX(0) rotateY(0deg) scale(1);
+    filter: blur(0px);
+  }
+}
+
+@keyframes authGlassSweep {
+  0% {
+    opacity: 0;
+    transform: translateX(-120%) skewX(-22deg);
+  }
+  30% {
+    opacity: 0.75;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(220%) skewX(-22deg);
+  }
+}
+
+.animate-auth-to-signup {
+  animation: authSlideFromRight 0.46s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-auth-to-login {
+  animation: authSlideFromLeft 0.46s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-auth-glass-sweep {
+  animation: authGlassSweep 0.72s cubic-bezier(0.22, 1, 0.36, 1) both;
+}

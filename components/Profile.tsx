@@ -19,6 +19,24 @@ import { pushLocalStateToCloud } from '../services/userCloudSync';
 import { fetchAllErrorReports, updateErrorReportStatus, deleteErrorReport, ErrorReport } from '../services/errorReportService';
 
 
+const hexToGlassRgb = (hex?: string, fallback = '79, 70, 229'): string => {
+  if (!hex || typeof hex !== 'string') return fallback;
+  const clean = hex.replace('#', '').trim();
+  if (clean.length === 3) {
+    const r = parseInt(clean[0] + clean[0], 16);
+    const g = parseInt(clean[1] + clean[1], 16);
+    const b = parseInt(clean[2] + clean[2], 16);
+    return Number.isNaN(r) ? fallback : `${r}, ${g}, ${b}`;
+  }
+  if (clean.length === 6) {
+    const r = parseInt(clean.slice(0, 2), 16);
+    const g = parseInt(clean.slice(2, 4), 16);
+    const b = parseInt(clean.slice(4, 6), 16);
+    return Number.isNaN(r) ? fallback : `${r}, ${g}, ${b}`;
+  }
+  return fallback;
+};
+
 // Helpers para Cálculo de Idade e Elegibilidade de Conquistas
 export const calculateAge = (birthDateString?: any): number | null => {
   if (!birthDateString) return null;
@@ -487,14 +505,220 @@ const DEFAULT_CONQUISTAS_FALLBACK: Conquista[] = [
   { id: 11, nome: 'Líder Master Avançado', tipo: 'LIDERANCA', shape: 'OVAL', ordem: 3, imagem_colorida: 'https://qfpyjavbncijowjvznkg.supabase.co/storage/v1/object/public/App%20DBV%20Tudo/Classes/conquistas/09.png', imagem_cinza: 'https://qfpyjavbncijowjvznkg.supabase.co/storage/v1/object/public/App%20DBV%20Tudo/Classes/conquistas/09%20PB.png' }
 ];
 
+export type CompletedFilterTab = 'ALL' | 'SPECIALTIES' | 'MASTERIES' | 'PURCHASED' | 'PENDING';
+
+export interface CompletedSidebarState {
+  isOpen: boolean;
+  activeTab: CompletedFilterTab;
+  counts: {
+    total: number;
+    specialties: number;
+    masteries: number;
+    purchased: number;
+    pending: number;
+  };
+  onSelectTab: (tab: CompletedFilterTab) => void;
+}
+
+export const CompletedSpecialtiesSidebarOverlay: React.FC<{
+  state: CompletedSidebarState;
+  isGlassy?: boolean;
+}> = ({ state, isGlassy = true }) => {
+  const { activeTab, counts, onSelectTab } = state;
+
+  const filterCards: Array<{
+    key: Exclude<CompletedFilterTab, 'ALL'>;
+    label: string;
+    subtitle: string;
+    count: number;
+    icon: React.ReactNode;
+    tintClass: string;
+    activeClass: string;
+    idleClass: string;
+    labelClass: string;
+    countClass: string;
+    dotClass: string;
+  }> = [
+    {
+      key: 'SPECIALTIES',
+      label: 'Especialidades',
+      subtitle: 'Regulares',
+      count: counts.specialties,
+      icon: <Award size={16} />,
+      tintClass: 'glass-tint-blue',
+      activeClass: isGlassy
+        ? 'glassy-gradient-card glass-tint-blue ring-2 ring-blue-500/60 border-blue-500 shadow-md'
+        : 'bg-blue-50 dark:bg-blue-950/60 border-blue-500 ring-2 ring-blue-500/25 shadow-sm',
+      idleClass: isGlassy
+        ? 'glassy-nav-pill hover:border-blue-400/50'
+        : 'bg-slate-50/90 dark:bg-slate-800/70 border-slate-200/80 dark:border-slate-700/70 hover:bg-blue-50/40 dark:hover:bg-blue-950/30',
+      labelClass: 'text-blue-700 dark:text-blue-300',
+      countClass: 'text-blue-700 dark:text-blue-200',
+      dotClass: 'bg-blue-600 dark:bg-blue-400',
+    },
+    {
+      key: 'MASTERIES',
+      label: 'Mestrados',
+      subtitle: 'Conquistados',
+      count: counts.masteries,
+      icon: <Trophy size={16} />,
+      tintClass: 'glass-tint-purple',
+      activeClass: isGlassy
+        ? 'glassy-gradient-card glass-tint-purple ring-2 ring-purple-500/60 border-purple-500 shadow-md'
+        : 'bg-purple-50 dark:bg-purple-950/60 border-purple-500 ring-2 ring-purple-500/25 shadow-sm',
+      idleClass: isGlassy
+        ? 'glassy-nav-pill hover:border-purple-400/50'
+        : 'bg-slate-50/90 dark:bg-slate-800/70 border-slate-200/80 dark:border-slate-700/70 hover:bg-purple-50/40 dark:hover:bg-purple-950/30',
+      labelClass: 'text-purple-700 dark:text-purple-300',
+      countClass: 'text-purple-700 dark:text-purple-200',
+      dotClass: 'bg-purple-600 dark:bg-purple-400',
+    },
+    {
+      key: 'PURCHASED',
+      label: 'Já Compradas',
+      subtitle: 'Já na mão',
+      count: counts.purchased,
+      icon: <Check size={16} strokeWidth={3} />,
+      tintClass: 'glass-tint-emerald',
+      activeClass: isGlassy
+        ? 'glassy-gradient-card glass-tint-emerald ring-2 ring-emerald-500/60 border-emerald-500 shadow-md'
+        : 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-500 ring-2 ring-emerald-500/25 shadow-sm',
+      idleClass: isGlassy
+        ? 'glassy-nav-pill hover:border-emerald-400/50'
+        : 'bg-slate-50/90 dark:bg-slate-800/70 border-slate-200/80 dark:border-slate-700/70 hover:bg-emerald-50/40 dark:hover:bg-emerald-950/30',
+      labelClass: 'text-emerald-700 dark:text-emerald-300',
+      countClass: 'text-emerald-700 dark:text-emerald-200',
+      dotClass: 'bg-emerald-600 dark:bg-emerald-400',
+    },
+    {
+      key: 'PENDING',
+      label: 'Preciso Comprar',
+      subtitle: 'Para investir',
+      count: counts.pending,
+      icon: <ShoppingBag size={16} />,
+      tintClass: 'glass-tint-rose',
+      activeClass: isGlassy
+        ? 'glassy-gradient-card glass-tint-rose ring-2 ring-rose-500/60 border-rose-500 shadow-md'
+        : 'bg-rose-50 dark:bg-rose-950/60 border-rose-500 ring-2 ring-rose-500/25 shadow-sm',
+      idleClass: isGlassy
+        ? 'glassy-gradient-card glass-tint-rose opacity-85 hover:opacity-100'
+        : 'bg-rose-50/60 dark:bg-rose-950/30 border-rose-200/80 dark:border-rose-900/50 hover:bg-rose-50 dark:hover:bg-rose-950/45',
+      labelClass: 'text-rose-700 dark:text-rose-300',
+      countClass: 'text-rose-700 dark:text-rose-200',
+      dotClass: 'bg-rose-600 dark:bg-rose-400',
+    },
+  ];
+
+  return (
+    <div
+      onClick={(e) => e.stopPropagation()}
+      className={`absolute inset-0 z-40 flex flex-col justify-between p-3.5 lg:p-4 animate-fade-in select-none overflow-y-auto scrollbar-hide cursor-default ${
+        isGlassy
+          ? 'rounded-[20px] mr-1.5 bg-slate-100/82 dark:bg-slate-950/85 backdrop-blur-2xl'
+          : 'bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl'
+      }`}
+    >
+      <div className="space-y-3">
+        {/* Cabeçalho do Filtro Lateral */}
+        <div className="px-1 pt-1 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="w-8 h-8 rounded-xl bg-emerald-600/15 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0">
+              <CheckCircle2 size={17} strokeWidth={2.5} />
+            </div>
+            <div className="min-w-0">
+              <h3 className="text-xs font-black uppercase tracking-tight text-slate-800 dark:text-white truncate leading-none">
+                Concluídas
+              </h3>
+              <span className="text-[9.5px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block mt-0.5">
+                {counts.total} no total
+              </span>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => onSelectTab('ALL')}
+            className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer shrink-0 active:scale-95 ${
+              activeTab === 'ALL'
+                ? 'bg-emerald-600 text-white shadow-xs'
+                : 'bg-slate-200/70 dark:bg-white/10 text-slate-600 dark:text-slate-300 hover:bg-slate-300/70 dark:hover:bg-white/15'
+            }`}
+            title="Exibir todas as especialidades concluídas"
+          >
+            Todas
+          </button>
+        </div>
+
+        <div className="h-[1px] w-full bg-slate-900/10 dark:bg-white/10" />
+
+        <div className="px-1 text-[9.5px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-[0.18em]">
+          Categorias &amp; Compra
+        </div>
+
+        {/* 4 Menus Verticais: Especialidades, Mestrados, Já Compradas, Preciso Comprar */}
+        <div className="space-y-2.5">
+          {filterCards.map((card) => {
+            const isActive = activeTab === card.key;
+            return (
+              <button
+                key={card.key}
+                type="button"
+                onClick={() => onSelectTab(card.key)}
+                className={`w-full rounded-[18px] border p-3 text-left transition-all active:scale-[0.98] cursor-pointer flex items-center justify-between gap-2.5 ${
+                  isActive ? card.activeClass : card.idleClass
+                }`}
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                    isGlassy ? 'bg-white/60 dark:bg-white/10' : 'bg-white dark:bg-slate-900/60 shadow-2xs'
+                  } ${card.labelClass}`}>
+                    {card.icon}
+                  </div>
+                  <div className="min-w-0">
+                    <span className={`block text-[11px] font-black uppercase tracking-tight truncate ${card.labelClass}`}>
+                      {card.label}
+                    </span>
+                    <span className="block text-[9.5px] font-bold text-slate-500 dark:text-slate-400 truncate">
+                      {card.subtitle}
+                    </span>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <span className={`text-base font-black tabular-nums leading-none ${card.countClass}`}>
+                    {card.count}
+                  </span>
+                  {isActive && (
+                    <span className={`w-2 h-2 rounded-full ${card.dotClass}`} aria-hidden="true" />
+                  )}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Rodapé discreto */}
+      <div className="pt-3 mt-3 border-t border-slate-900/10 dark:border-white/10 text-center">
+        <p className="text-[9.5px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          {activeTab === 'ALL'
+            ? 'Exibindo todas as concluídas'
+            : `Filtro: ${filterCards.find((c) => c.key === activeTab)?.label}`}
+        </p>
+      </div>
+    </div>
+  );
+};
+
 interface ProfileProps {
   club: ClubType;
   onBack: (club?: ClubType) => void;
   onLogout: () => void;
   onOpenAdmin?: () => void;
+  onOpenSettings?: () => void;
+  onCompletedSidebarChange?: (state: CompletedSidebarState | null) => void;
 }
 
-const Profile: React.FC<ProfileProps> = ({ club, onBack, onLogout, onOpenAdmin }) => {
+const Profile: React.FC<ProfileProps> = ({ club, onBack, onLogout, onOpenAdmin, onOpenSettings, onCompletedSidebarChange }) => {
   const [isEditing, setIsEditing] = useState(false);
   const [isSashView, setIsSashView] = useState(false);
   const [allSpecialties, setAllSpecialties] = useState<Especialidade[]>(() => {
@@ -1188,6 +1412,30 @@ const Profile: React.FC<ProfileProps> = ({ club, onBack, onLogout, onOpenAdmin }
   const [copiedReportId, setCopiedReportId] = useState<string | null>(null);
   const [confirmDeleteReportId, setConfirmDeleteReportId] = useState<string | null>(null);
   const [isDeletingReportId, setIsDeletingReportId] = useState<string | null>(null);
+
+  const handleSelectCompletedTab = React.useCallback((tab: CompletedFilterTab) => {
+    setCompletedFilterTab((prev) => (tab === 'ALL' ? 'ALL' : prev === tab ? 'ALL' : tab));
+  }, []);
+
+  useEffect(() => {
+    if (!onCompletedSidebarChange) return;
+    if (isCompletedModalOpen) {
+      onCompletedSidebarChange({
+        isOpen: true,
+        activeTab: completedFilterTab,
+        counts: completedCounts,
+        onSelectTab: handleSelectCompletedTab,
+      });
+    } else {
+      onCompletedSidebarChange(null);
+    }
+  }, [isCompletedModalOpen, completedFilterTab, completedCounts, onCompletedSidebarChange, handleSelectCompletedTab]);
+
+  useEffect(() => {
+    return () => {
+      onCompletedSidebarChange?.(null);
+    };
+  }, [onCompletedSidebarChange]);
 
   // Suporte ao botão lateral do mouse ("Voltar") para fechar modais ou sair da visão da faixa no Perfil
   useEffect(() => {
@@ -2481,508 +2729,7 @@ const Profile: React.FC<ProfileProps> = ({ club, onBack, onLogout, onOpenAdmin }
         </div>
       )}
 
-      {/* Modal Minhas Especialidades Concluídas & Controle de Compra */}
-      {isCompletedModalOpen && (
-        <div className="fixed inset-0 z-[205] flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in duration-200">
-          <div className="absolute inset-0 bg-slate-950/70 backdrop-blur-sm" onClick={() => setIsCompletedModalOpen(false)}></div>
-          <div className="relative w-full max-w-2xl bg-white dark:bg-slate-900 rounded-t-[36px] sm:rounded-[36px] shadow-2xl overflow-hidden animate-in slide-in-from-bottom duration-300 h-[92vh] sm:h-[86vh] flex flex-col border border-slate-100 dark:border-slate-800">
-            {/* Header com identidade oficial (sem botão redundante de PDF e com espaçamento superior limpo) */}
-            <div 
-              style={{ backgroundColor: userData.tipo === "Desbravador" ? '#0c3c31' : currentThemeColor }}
-              className="pt-5 sm:pt-6 pb-4 px-4 sm:px-6 flex items-center justify-between text-white relative overflow-hidden border-b border-emerald-900/40 shrink-0"
-            >
-              <div className="absolute inset-0 opacity-12 pointer-events-none bg-[radial-gradient(#ffffff_1px,transparent_1px)] [background-size:10px_10px]" />
-              <div className="flex items-center space-x-3 sm:space-x-3.5 relative z-10 min-w-0">
-                <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-white/15 backdrop-blur-md flex items-center justify-center border border-white/20 shrink-0 shadow-sm">
-                  <CheckCircle2 size={22} className="text-amber-300" strokeWidth={2.5} />
-                </div>
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <h3 className="text-sm sm:text-base font-black uppercase tracking-tight text-white leading-tight truncate">
-                      Especialidades Concluídas
-                    </h3>
-                    <span className="bg-amber-400/20 text-amber-300 border border-amber-400/30 text-[10px] font-black px-2 py-0.5 rounded-full shrink-0">
-                      {completedCounts.total} no total
-                    </span>
-                  </div>
-                  <p className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-emerald-200/90 truncate mt-0.5">
-                    Data de Conclusão & Controle de Compra de Insígnias
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-center space-x-1.5 sm:space-x-2 relative z-10 shrink-0 ml-2">
-                <button
-                  type="button"
-                  onClick={async () => {
-                    setIsLoading(true);
-                    invalidateEspecialidadesCache(userClubType);
-                    const fresh = await fetchEspecialidades(userClubType, undefined, { excludeQuestions: true, forceRefresh: true });
-                    if (fresh && fresh.length > 0) {
-                      const clubOnly = fresh.filter(s => s.club === userClubType);
-                      setAllSpecialties([...clubOnly].sort((a, b) => a.nome.localeCompare(b.nome)));
-                    }
-                    setIsLoading(false);
-                  }}
-                  title="Sincronizar especialidades com o banco de dados"
-                  className="h-8 sm:h-9 px-2.5 sm:px-3 rounded-full bg-white/15 hover:bg-white/25 backdrop-blur-md flex items-center gap-1.5 text-white active:scale-95 transition-all text-[11px] font-bold border border-white/20 cursor-pointer"
-                >
-                  <RefreshCw size={14} className={isLoading ? "animate-spin" : ""} />
-                  <span className="hidden sm:inline">Atualizar</span>
-                </button>
-                <button 
-                  onClick={() => setIsCompletedModalOpen(false)}
-                  className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/20 hover:bg-white/30 backdrop-blur-md flex items-center justify-center text-white active:scale-90 transition-all border border-white/20 cursor-pointer"
-                  title="Fechar"
-                >
-                  <X size={18} strokeWidth={2.5} />
-                </button>
-              </div>
-            </div>
 
-            {/* Painel de Estatísticas / KPI Interativo (Diminui para 1 linha ao rolar a página) */}
-            <div className={`border-b border-slate-100 dark:border-slate-800 transition-all duration-300 ${
-              isModalScrolled
-                ? 'p-2 sm:p-2.5 bg-slate-50/95 dark:bg-slate-800/95 backdrop-blur-md shadow-xs space-y-1.5'
-                : 'p-4 sm:p-5 pb-2 bg-slate-50 dark:bg-slate-800/50 space-y-3'
-            }`}>
-              {/* Grid das 4 Caixas: 1 linha em grid-cols-4 quando rolado */}
-              <div className={`grid gap-1.5 sm:gap-2 transition-all duration-300 ${
-                isModalScrolled ? 'grid-cols-4' : 'grid-cols-2 sm:grid-cols-4'
-              }`}>
-                {/* 1. Especialidades */}
-                <button
-                  type="button"
-                  onClick={() => setCompletedFilterTab(completedFilterTab === 'SPECIALTIES' ? 'ALL' : 'SPECIALTIES')}
-                  className={`rounded-xl sm:rounded-2xl border text-left transition-all cursor-pointer ${
-                    isModalScrolled ? 'py-1 px-1.5 sm:py-1.5 sm:px-2.5' : 'p-3'
-                  } ${
-                    completedFilterTab === 'SPECIALTIES'
-                      ? 'bg-blue-500/15 dark:bg-blue-950/50 border-blue-500 shadow-xs ring-2 ring-blue-500/20'
-                      : 'bg-white/70 dark:bg-slate-800/70 border-slate-200/60 dark:border-slate-700/60 hover:bg-white'
-                  }`}
-                  title="Filtrar especialidades regulares"
-                >
-                  {isModalScrolled ? (
-                    <div className="flex items-center justify-between gap-1">
-                      <div className="flex items-center gap-1 min-w-0">
-                        <Award size={12} className="text-blue-600 dark:text-blue-400 shrink-0" />
-                        <span className="text-[10px] font-black uppercase text-blue-600 dark:text-blue-400 truncate hidden xs:inline">
-                          Esp.
-                        </span>
-                      </div>
-                      <span className="text-xs sm:text-sm font-black text-blue-700 dark:text-blue-300 leading-none shrink-0">
-                        {completedCounts.specialties}
-                      </span>
-                    </div>
-                  ) : (
-                    <>
-                      <div className="flex items-center justify-between text-blue-600 dark:text-blue-400 mb-1">
-                        <span className="text-[9px] font-black uppercase tracking-wider">Especialidades</span>
-                        <Award size={13} />
-                      </div>
-                      <div className="text-lg sm:text-xl font-black text-blue-700 dark:text-blue-300 leading-none">
-                        {completedCounts.specialties}
-                      </div>
-                      <span className="text-[9px] font-bold text-slate-400 mt-0.5 block truncate">
-                        Regulares
-                      </span>
-                    </>
-                  )}
-                </button>
-
-                {/* 2. Mestrados */}
-                <button
-                  type="button"
-                  onClick={() => setCompletedFilterTab(completedFilterTab === 'MASTERIES' ? 'ALL' : 'MASTERIES')}
-                  className={`rounded-xl sm:rounded-2xl border text-left transition-all cursor-pointer ${
-                    isModalScrolled ? 'py-1 px-1.5 sm:py-1.5 sm:px-2.5' : 'p-3'
-                  } ${
-                    completedFilterTab === 'MASTERIES'
-                      ? 'bg-purple-500/15 dark:bg-purple-950/50 border-purple-500 shadow-xs ring-2 ring-purple-500/20'
-                      : 'bg-white/70 dark:bg-slate-800/70 border-slate-200/60 dark:border-slate-700/60 hover:bg-white'
-                  }`}
-                  title="Filtrar mestrados conquistados"
-                >
-                  {isModalScrolled ? (
-                    <div className="flex items-center justify-between gap-1">
-                      <div className="flex items-center gap-1 min-w-0">
-                        <Trophy size={12} className="text-purple-600 dark:text-purple-400 shrink-0" />
-                        <span className="text-[10px] font-black uppercase text-purple-600 dark:text-purple-400 truncate hidden xs:inline">
-                          Mest.
-                        </span>
-                      </div>
-                      <span className="text-xs sm:text-sm font-black text-purple-700 dark:text-purple-300 leading-none shrink-0">
-                        {completedCounts.masteries}
-                      </span>
-                    </div>
-                  ) : (
-                    <>
-                      <div className="flex items-center justify-between text-purple-600 dark:text-purple-400 mb-1">
-                        <span className="text-[9px] font-black uppercase tracking-wider">Mestrados</span>
-                        <Trophy size={13} />
-                      </div>
-                      <div className="text-lg sm:text-xl font-black text-purple-700 dark:text-purple-300 leading-none">
-                        {completedCounts.masteries}
-                      </div>
-                      <span className="text-[9px] font-bold text-slate-400 mt-0.5 block truncate">
-                        Conquistados
-                      </span>
-                    </>
-                  )}
-                </button>
-
-                {/* 3. Já Compradas */}
-                <button
-                  type="button"
-                  onClick={() => setCompletedFilterTab(completedFilterTab === 'PURCHASED' ? 'ALL' : 'PURCHASED')}
-                  className={`rounded-xl sm:rounded-2xl border text-left transition-all cursor-pointer ${
-                    isModalScrolled ? 'py-1 px-1.5 sm:py-1.5 sm:px-2.5' : 'p-3'
-                  } ${
-                    completedFilterTab === 'PURCHASED'
-                      ? 'bg-emerald-500/15 dark:bg-emerald-950/50 border-emerald-500 shadow-xs ring-2 ring-emerald-500/20'
-                      : 'bg-white/70 dark:bg-slate-800/70 border-slate-200/60 dark:border-slate-700/60 hover:bg-emerald-50/50'
-                  }`}
-                  title="Filtrar insígnias já compradas"
-                >
-                  {isModalScrolled ? (
-                    <div className="flex items-center justify-between gap-1">
-                      <div className="flex items-center gap-1 min-w-0">
-                        <Check size={12} strokeWidth={3} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
-                        <span className="text-[10px] font-black uppercase text-emerald-600 dark:text-emerald-400 truncate hidden xs:inline">
-                          Comprei
-                        </span>
-                      </div>
-                      <span className="text-xs sm:text-sm font-black text-emerald-600 dark:text-emerald-400 leading-none shrink-0">
-                        {completedCounts.purchased}
-                      </span>
-                    </div>
-                  ) : (
-                    <>
-                      <div className="flex items-center justify-between text-emerald-600 dark:text-emerald-400 mb-1">
-                        <span className="text-[9px] font-black uppercase tracking-wider">Já Compradas</span>
-                        <Check size={13} strokeWidth={3} />
-                      </div>
-                      <div className="text-lg sm:text-xl font-black text-emerald-600 dark:text-emerald-400 leading-none">
-                        {completedCounts.purchased}
-                      </div>
-                      <span className="text-[9px] font-bold text-emerald-600/70 dark:text-emerald-400/70 mt-0.5 block truncate">
-                        Já na mão
-                      </span>
-                    </>
-                  )}
-                </button>
-
-                {/* 4. Preciso Comprar (Fundo Vermelho) */}
-                <button
-                  type="button"
-                  onClick={() => setCompletedFilterTab(completedFilterTab === 'PENDING' ? 'ALL' : 'PENDING')}
-                  className={`rounded-xl sm:rounded-2xl border text-left transition-all cursor-pointer ${
-                    isModalScrolled ? 'py-1 px-1.5 sm:py-1.5 sm:px-2.5' : 'p-3'
-                  } ${
-                    completedFilterTab === 'PENDING'
-                      ? 'bg-rose-500/25 dark:bg-rose-950/70 border-rose-500 shadow-xs ring-2 ring-rose-500/20'
-                      : 'bg-rose-500/15 dark:bg-rose-950/40 border-rose-500/40 dark:border-rose-500/50 hover:bg-rose-500/25'
-                  }`}
-                  title="Filtrar insígnias pendentes de compra"
-                >
-                  {isModalScrolled ? (
-                    <div className="flex items-center justify-between gap-1">
-                      <div className="flex items-center gap-1 min-w-0">
-                        <ShoppingBag size={12} className="text-rose-600 dark:text-rose-400 shrink-0" />
-                        <span className="text-[10px] font-black uppercase text-rose-600 dark:text-rose-400 truncate hidden xs:inline">
-                          Comprar
-                        </span>
-                      </div>
-                      <span className="text-xs sm:text-sm font-black text-rose-600 dark:text-rose-300 leading-none shrink-0">
-                        {completedCounts.pending}
-                      </span>
-                    </div>
-                  ) : (
-                    <>
-                      <div className="flex items-center justify-between text-rose-600 dark:text-rose-400 mb-1">
-                        <span className="text-[9px] font-black uppercase tracking-wider">Preciso Comprar</span>
-                        <ShoppingBag size={13} />
-                      </div>
-                      <div className="text-lg sm:text-xl font-black text-rose-600 dark:text-rose-300 leading-none">
-                        {completedCounts.pending}
-                      </div>
-                      <span className="text-[9px] font-bold text-rose-600/80 dark:text-rose-400/80 mt-0.5 block truncate">
-                        Para investir
-                      </span>
-                    </>
-                  )}
-                </button>
-              </div>
-
-              {completedFilterTab !== 'ALL' && (
-                <div className="flex items-center justify-between px-1 text-xs text-slate-500 dark:text-slate-400">
-                  <span>
-                    Filtrando por: <strong className="text-slate-800 dark:text-slate-200">
-                      {completedFilterTab === 'SPECIALTIES' ? 'Especialidades Regulares' :
-                       completedFilterTab === 'MASTERIES' ? 'Mestrados' :
-                       completedFilterTab === 'PURCHASED' ? 'Já Compradas' : 'Preciso Comprar'}
-                    </strong>
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setCompletedFilterTab('ALL')}
-                    className="text-xs font-bold text-indigo-500 hover:text-indigo-600 dark:text-indigo-400 underline cursor-pointer"
-                  >
-                    Mostrar todas ({completedCounts.total})
-                  </button>
-                </div>
-              )}
-
-              {/* Barra de Busca + Botão Adicionar + Botão ÚNICO Gerar PDF */}
-              <div className="flex items-center gap-2 pt-0.5">
-                <div className="relative flex-1">
-                  <div className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">
-                    <Search size={15} />
-                  </div>
-                  <input
-                    type="text"
-                    value={completedSearchTerm}
-                    onChange={(e) => setCompletedSearchTerm(e.target.value)}
-                    placeholder="Buscar especialidade concluída..."
-                    className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl py-2 pl-9 pr-8 text-xs font-bold text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                  />
-                  {completedSearchTerm && (
-                    <button
-                      type="button"
-                      onClick={() => setCompletedSearchTerm('')}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
-                    >
-                      <X size={14} />
-                    </button>
-                  )}
-                </div>
-
-                {/* Botão ÚNICO Gerar PDF */}
-                <button
-                  type="button"
-                  onClick={() => setIsPdfModalOpen(true)}
-                  className="px-3.5 py-2 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs uppercase tracking-wider shadow-md active:scale-95 transition-all flex items-center gap-1.5 shrink-0 cursor-pointer"
-                  title="Gerar e exportar PDF oficial com a lista de especialidades"
-                >
-                  <FileDown size={15} strokeWidth={2.5} />
-                  <span className="hidden sm:inline">Gerar PDF</span>
-                  <span className="sm:hidden">PDF</span>
-                </button>
-
-                {/* Botão Nova Especialidade */}
-                <button
-                  type="button"
-                  onClick={() => handleOpenAddModal()}
-                  className="px-3.5 py-2 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs uppercase tracking-wider shadow-md active:scale-95 transition-all flex items-center gap-1.5 shrink-0 cursor-pointer"
-                >
-                  <Plus size={15} strokeWidth={3} />
-                  <span className="hidden sm:inline">Nova Especialidade</span>
-                  <span className="sm:hidden">Nova</span>
-                </button>
-              </div>
-
-              {/* Botão de Copiar Lista de Compras e Baixar PDF (Fundo Vermelho de Destaque) */}
-              {completedFilterTab === 'PENDING' && completedCounts.pending > 0 && (
-                <div className="p-3 bg-rose-50 dark:bg-rose-950/40 rounded-2xl border border-rose-200 dark:border-rose-900/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 animate-in fade-in">
-                  <div className="min-w-0">
-                    <h5 className="text-xs font-black text-rose-900 dark:text-rose-200 uppercase tracking-tight truncate">
-                      Lista de Compras ({completedCounts.pending} insígnias a comprar)
-                    </h5>
-                    <p className="text-[10px] text-rose-700 dark:text-rose-400 font-medium truncate">
-                      Baixe a folha de compras em PDF ou copie o pedido formatado
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
-                    <button
-                      type="button"
-                      onClick={() => handleGeneratePDF('PENDING_ONLY')}
-                      className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-black text-[11px] uppercase tracking-wider shadow-sm flex items-center gap-1.5 active:scale-95 transition-all cursor-pointer"
-                      title="Baixar folha de compras em PDF"
-                    >
-                      <FileDown size={13} strokeWidth={2.5} />
-                      <span>Baixar PDF</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleCopyWishlist}
-                      className="px-3 py-1.5 rounded-xl bg-slate-900 dark:bg-slate-700 hover:bg-slate-800 text-white font-black text-[11px] uppercase tracking-wider shadow-sm flex items-center gap-1.5 active:scale-95 transition-all cursor-pointer"
-                    >
-                      {copyFeedback ? <Check size={13} strokeWidth={3} /> : <Copy size={13} />}
-                      <span>{copyFeedback ? 'Copiada!' : 'Copiar'}</span>
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Lista com Rolagem (detecta scroll para diminuir os quadros para 1 linha) */}
-            <div 
-              onScroll={(e) => {
-                const top = e.currentTarget.scrollTop;
-                if (top > 25 && !isModalScrolled) {
-                  setIsModalScrolled(true);
-                } else if (top <= 25 && isModalScrolled) {
-                  setIsModalScrolled(false);
-                }
-              }}
-              className="flex-grow overflow-y-auto p-4 sm:p-6 space-y-3 scrollbar-hide"
-            >
-              {filteredCompletedList.length === 0 ? (
-                <div className="text-center py-16 px-4 space-y-3">
-                  <div className="w-16 h-16 rounded-3xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center mx-auto shadow-inner">
-                    <Award size={32} className="opacity-60" />
-                  </div>
-                  <div className="space-y-1">
-                    <h4 className="text-sm font-black text-slate-700 dark:text-slate-300 uppercase tracking-tight">
-                      {completedFilterTab === 'PURCHASED' ? 'Nenhuma insígnia comprada ainda' : completedFilterTab === 'PENDING' ? 'Nenhuma insígnia pendente de compra' : 'Nenhuma especialidade concluída'}
-                    </h4>
-                    <p className="text-xs text-slate-400 dark:text-slate-500 max-w-xs mx-auto">
-                      {completedSearchTerm 
-                        ? 'Tente outro termo na busca acima.' 
-                        : 'Clique no botão abaixo para adicionar a primeira especialidade concluída.'}
-                    </p>
-                  </div>
-                  {!completedSearchTerm && (
-                    <button
-                      type="button"
-                      onClick={() => handleOpenAddModal()}
-                      className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs uppercase tracking-wider rounded-xl shadow-md transition-all active:scale-95 cursor-pointer inline-flex items-center gap-1.5"
-                    >
-                      <Plus size={15} strokeWidth={3} />
-                      <span>Registrar Conclusão</span>
-                    </button>
-                  )}
-                </div>
-              ) : (
-                filteredCompletedList.map((item) => {
-                  const isInSash = likedIds.includes(String(item.specialtyId));
-                  return (
-                    <div
-                      key={item.specialtyId}
-                      className={`border rounded-2xl p-3.5 sm:p-4 shadow-sm hover:shadow-md transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 group text-left ${
-                        !item.purchased
-                          ? 'bg-rose-500/[0.04] dark:bg-rose-950/[0.18] border-rose-200 dark:border-rose-900/60'
-                          : 'bg-white dark:bg-slate-800/90 border-slate-100 dark:border-slate-700/80'
-                      }`}
-                    >
-                      {/* Lado Esquerdo: Imagem + Detalhes */}
-                      <div className="flex items-center gap-3.5 min-w-0 flex-1">
-                        <div className="w-14 h-14 flex items-center justify-center shrink-0">
-                          {item.logo ? (
-                            <img
-                              src={item.logo}
-                              alt={item.name}
-                              className="w-full h-full object-contain filter drop-shadow-[0_2px_6px_rgba(0,0,0,0.3)] select-none pointer-events-none"
-                              loading="lazy"
-                            />
-                          ) : (
-                            <Award size={26} className="text-slate-400" />
-                          )}
-                        </div>
-
-                        <div className="min-w-0 flex-1 space-y-1">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <h4 className="font-black text-slate-800 dark:text-white text-xs sm:text-sm uppercase tracking-tight truncate leading-tight">
-                              {item.name}
-                            </h4>
-                            {item.code && (
-                              <span className="text-[10px] font-black text-indigo-500 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/50 px-1.5 py-0.2 rounded-md">
-                                {item.code}
-                              </span>
-                            )}
-                          </div>
-
-                          <div className="flex items-center gap-2 flex-wrap text-[11px] text-slate-500 dark:text-slate-400">
-                            <span className="inline-flex items-center gap-1 font-bold text-slate-700 dark:text-slate-300">
-                              <Calendar size={12} className="text-emerald-500" />
-                              <span>{formatBirthDate(item.completionDate)}</span>
-                            </span>
-                            {item.area && (
-                              <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
-                                {item.area}
-                              </span>
-                            )}
-                          </div>
-
-                          {(item.instructor || item.notes) && (
-                            <p className="text-[10px] text-slate-400 dark:text-slate-500 truncate">
-                              {item.instructor && <span className="font-bold text-slate-600 dark:text-slate-400">Instrutor: {item.instructor} • </span>}
-                              {item.notes}
-                            </p>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Lado Direito: Alternador de Compra + Ações */}
-                      <div className="flex items-center justify-between sm:justify-end gap-2 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100 dark:border-slate-700/50">
-                        {/* Botão Alternador de Compra (Verde p/ Comprei, Vermelho p/ Preciso Comprar) */}
-                        <button
-                          type="button"
-                          onClick={() => togglePurchaseStatus(item.specialtyId)}
-                          className={`px-3 py-1.5 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer shadow-xs ${
-                            item.purchased
-                              ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/25'
-                              : 'bg-rose-500/20 text-rose-700 dark:text-rose-300 border border-rose-500/40 hover:bg-rose-500/30'
-                          }`}
-                          title={`Clique para alternar para ${item.purchased ? '"Preciso Comprar"' : '"Já Comprei"'}`}
-                        >
-                          {item.purchased ? (
-                            <>
-                              <Check size={13} strokeWidth={3} className="text-emerald-600 dark:text-emerald-400" />
-                              <span>Já Comprei</span>
-                            </>
-                          ) : (
-                            <>
-                              <ShoppingBag size={13} className="text-rose-600 dark:text-rose-400" />
-                              <span>Preciso Comprar</span>
-                            </>
-                          )}
-                        </button>
-
-                        <div className="flex items-center gap-1">
-                          {/* Botão Faixa */}
-                          <button
-                            type="button"
-                            onClick={() => toggleLike(Number(item.specialtyId))}
-                            className={`w-8 h-8 rounded-xl flex items-center justify-center transition-all active:scale-90 cursor-pointer ${
-                              isInSash
-                                ? 'bg-emerald-600 text-white shadow-xs'
-                                : 'bg-slate-100 dark:bg-slate-700 text-slate-400 hover:text-emerald-500'
-                            }`}
-                            title={isInSash ? 'Na Faixa Oficial (Clique para remover)' : 'Adicionar à Faixa Oficial'}
-                          >
-                            <Award size={15} />
-                          </button>
-
-                          {/* Botão Editar */}
-                          <button
-                            type="button"
-                            onClick={() => handleOpenEditModal(item)}
-                            className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600 flex items-center justify-center transition-all active:scale-90 cursor-pointer"
-                            title="Editar data ou notas"
-                          >
-                            <Edit3 size={14} />
-                          </button>
-
-                          {/* Botão Excluir */}
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteCompleted(item.specialtyId)}
-                            className="w-8 h-8 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-500 hover:bg-rose-100 dark:hover:bg-rose-900/40 flex items-center justify-center transition-all active:scale-90 cursor-pointer"
-                            title="Excluir"
-                          >
-                            <Trash2 size={14} />
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })
-              )}
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Modal Adicionar / Editar Especialidade Concluída */}
       {isAddEditModalOpen && (
@@ -3444,6 +3191,433 @@ const Profile: React.FC<ProfileProps> = ({ club, onBack, onLogout, onOpenAdmin }
         </div>
       )}
 
+      {isCompletedModalOpen ? (
+        <div className="flex flex-col h-full overflow-hidden animate-fade-in">
+          {/* Header na área útil do app (com botão voltar global no canto superior esquerdo) */}
+          <div className="px-4 sm:px-6 lg:px-8 pt-3 sm:pt-4 pb-2.5 flex items-center justify-between gap-2 shrink-0">
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+              <button
+                type="button"
+                onClick={() => setIsCompletedModalOpen(false)}
+                className="glassy-header-btn w-11 h-11 rounded-2xl bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 text-slate-600 dark:text-slate-200 shadow-sm active:scale-90 transition-all flex items-center justify-center shrink-0 cursor-pointer"
+                title="Voltar ao Perfil"
+                aria-label="Voltar ao Perfil"
+              >
+                <ChevronLeft size={22} strokeWidth={2.5} />
+              </button>
+
+              <div className="min-w-0 text-left">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h3 className="text-sm sm:text-base lg:text-lg font-black uppercase tracking-tight text-slate-800 dark:text-white leading-tight truncate">
+                    Especialidades Concluídas
+                  </h3>
+                  <span className="bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 text-[10px] font-black px-2 py-0.5 rounded-full shrink-0">
+                    {completedCounts.total} no total
+                  </span>
+                </div>
+                <p className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400 truncate mt-0.5">
+                  Data de Conclusão &amp; Controle de Compra de Insígnias
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={async () => {
+                setIsLoading(true);
+                invalidateEspecialidadesCache(userClubType);
+                const fresh = await fetchEspecialidades(userClubType, undefined, { excludeQuestions: true, forceRefresh: true });
+                if (fresh && fresh.length > 0) {
+                  const clubOnly = fresh.filter(s => s.club === userClubType);
+                  setAllSpecialties([...clubOnly].sort((a, b) => a.nome.localeCompare(b.nome)));
+                }
+                setIsLoading(false);
+              }}
+              title="Sincronizar especialidades com o banco de dados"
+              className="glassy-pill-chip h-10 px-3 sm:px-3.5 rounded-2xl bg-white/80 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 flex items-center gap-1.5 text-slate-700 dark:text-slate-200 active:scale-95 transition-all text-[11px] font-bold shrink-0 cursor-pointer shadow-xs"
+            >
+              <RefreshCw size={14} className={isLoading ? "animate-spin" : ""} />
+              <span className="hidden sm:inline">Atualizar</span>
+            </button>
+          </div>
+
+          {/* Controles da área útil (no celular exibe os 4 menus aqui também; no PC ficam em cima do menu lateral) */}
+          <div className="px-4 sm:px-6 lg:px-8 pb-3 space-y-2.5 shrink-0">
+            {/* 4 Caixas apenas no Celular (no PC elas ficam em cima do menu lateral) */}
+            <div className={`md:hidden grid gap-1.5 transition-all duration-300 ${
+              isModalScrolled ? 'grid-cols-4' : 'grid-cols-2'
+            }`}>
+              <button
+                type="button"
+                onClick={() => handleSelectCompletedTab('SPECIALTIES')}
+                className={`rounded-xl border text-left transition-all cursor-pointer ${
+                  isModalScrolled ? 'py-1 px-1.5' : 'p-2.5'
+                } ${
+                  completedFilterTab === 'SPECIALTIES'
+                    ? 'bg-blue-500/15 dark:bg-blue-950/50 border-blue-500 shadow-xs ring-2 ring-blue-500/20'
+                    : 'bg-white/75 dark:bg-slate-800/70 border-slate-200/60 dark:border-slate-700/60'
+                }`}
+              >
+                {isModalScrolled ? (
+                  <div className="flex items-center justify-between gap-1">
+                    <Award size={12} className="text-blue-600 dark:text-blue-400 shrink-0" />
+                    <span className="text-xs font-black text-blue-700 dark:text-blue-300 leading-none">{completedCounts.specialties}</span>
+                  </div>
+                ) : (
+                  <>
+                    <div className="flex items-center justify-between text-blue-600 dark:text-blue-400 mb-0.5">
+                      <span className="text-[9px] font-black uppercase tracking-wider truncate">Especialidades</span>
+                      <Award size={13} />
+                    </div>
+                    <div className="text-base font-black text-blue-700 dark:text-blue-300 leading-none">{completedCounts.specialties}</div>
+                  </>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleSelectCompletedTab('MASTERIES')}
+                className={`rounded-xl border text-left transition-all cursor-pointer ${
+                  isModalScrolled ? 'py-1 px-1.5' : 'p-2.5'
+                } ${
+                  completedFilterTab === 'MASTERIES'
+                    ? 'bg-purple-500/15 dark:bg-purple-950/50 border-purple-500 shadow-xs ring-2 ring-purple-500/20'
+                    : 'bg-white/75 dark:bg-slate-800/70 border-slate-200/60 dark:border-slate-700/60'
+                }`}
+              >
+                {isModalScrolled ? (
+                  <div className="flex items-center justify-between gap-1">
+                    <Trophy size={12} className="text-purple-600 dark:text-purple-400 shrink-0" />
+                    <span className="text-xs font-black text-purple-700 dark:text-purple-300 leading-none">{completedCounts.masteries}</span>
+                  </div>
+                ) : (
+                  <>
+                    <div className="flex items-center justify-between text-purple-600 dark:text-purple-400 mb-0.5">
+                      <span className="text-[9px] font-black uppercase tracking-wider truncate">Mestrados</span>
+                      <Trophy size={13} />
+                    </div>
+                    <div className="text-base font-black text-purple-700 dark:text-purple-300 leading-none">{completedCounts.masteries}</div>
+                  </>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleSelectCompletedTab('PURCHASED')}
+                className={`rounded-xl border text-left transition-all cursor-pointer ${
+                  isModalScrolled ? 'py-1 px-1.5' : 'p-2.5'
+                } ${
+                  completedFilterTab === 'PURCHASED'
+                    ? 'bg-emerald-500/15 dark:bg-emerald-950/50 border-emerald-500 shadow-xs ring-2 ring-emerald-500/20'
+                    : 'bg-white/75 dark:bg-slate-800/70 border-slate-200/60 dark:border-slate-700/60'
+                }`}
+              >
+                {isModalScrolled ? (
+                  <div className="flex items-center justify-between gap-1">
+                    <Check size={12} strokeWidth={3} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    <span className="text-xs font-black text-emerald-600 dark:text-emerald-400 leading-none">{completedCounts.purchased}</span>
+                  </div>
+                ) : (
+                  <>
+                    <div className="flex items-center justify-between text-emerald-600 dark:text-emerald-400 mb-0.5">
+                      <span className="text-[9px] font-black uppercase tracking-wider truncate">Já Compradas</span>
+                      <Check size={13} strokeWidth={3} />
+                    </div>
+                    <div className="text-base font-black text-emerald-600 dark:text-emerald-400 leading-none">{completedCounts.purchased}</div>
+                  </>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleSelectCompletedTab('PENDING')}
+                className={`rounded-xl border text-left transition-all cursor-pointer ${
+                  isModalScrolled ? 'py-1 px-1.5' : 'p-2.5'
+                } ${
+                  completedFilterTab === 'PENDING'
+                    ? 'bg-rose-500/25 dark:bg-rose-950/70 border-rose-500 shadow-xs ring-2 ring-rose-500/20'
+                    : 'bg-rose-500/15 dark:bg-rose-950/40 border-rose-500/40 dark:border-rose-500/50'
+                }`}
+              >
+                {isModalScrolled ? (
+                  <div className="flex items-center justify-between gap-1">
+                    <ShoppingBag size={12} className="text-rose-600 dark:text-rose-400 shrink-0" />
+                    <span className="text-xs font-black text-rose-600 dark:text-rose-300 leading-none">{completedCounts.pending}</span>
+                  </div>
+                ) : (
+                  <>
+                    <div className="flex items-center justify-between text-rose-600 dark:text-rose-400 mb-0.5">
+                      <span className="text-[9px] font-black uppercase tracking-wider truncate">Preciso Comprar</span>
+                      <ShoppingBag size={13} />
+                    </div>
+                    <div className="text-base font-black text-rose-600 dark:text-rose-300 leading-none">{completedCounts.pending}</div>
+                  </>
+                )}
+              </button>
+            </div>
+
+            {completedFilterTab !== 'ALL' && (
+              <div className="flex items-center justify-between px-1 text-xs text-slate-500 dark:text-slate-400">
+                <span>
+                  Filtrando por: <strong className="text-slate-800 dark:text-slate-200">
+                    {completedFilterTab === 'SPECIALTIES' ? 'Especialidades Regulares' :
+                     completedFilterTab === 'MASTERIES' ? 'Mestrados' :
+                     completedFilterTab === 'PURCHASED' ? 'Já Compradas' : 'Preciso Comprar'}
+                  </strong>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setCompletedFilterTab('ALL')}
+                  className="text-xs font-bold text-indigo-500 hover:text-indigo-600 dark:text-indigo-400 underline cursor-pointer"
+                >
+                  Mostrar todas ({completedCounts.total})
+                </button>
+              </div>
+            )}
+
+            {/* Barra de Busca + Gerar PDF + Nova Especialidade */}
+            <div className="flex items-center gap-2">
+              <div className="relative flex-1">
+                <div className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">
+                  <Search size={15} />
+                </div>
+                <input
+                  type="text"
+                  value={completedSearchTerm}
+                  onChange={(e) => setCompletedSearchTerm(e.target.value)}
+                  placeholder="Buscar especialidade concluída..."
+                  className="glassy-auth-input w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl py-2.5 pl-9 pr-8 text-xs font-bold text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+                {completedSearchTerm && (
+                  <button
+                    type="button"
+                    onClick={() => setCompletedSearchTerm('')}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                  >
+                    <X size={14} />
+                  </button>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setIsPdfModalOpen(true)}
+                className="glassy-gradient-card glass-tint-indigo px-3.5 py-2.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs uppercase tracking-wider shadow-md active:scale-95 transition-all flex items-center gap-1.5 shrink-0 cursor-pointer"
+                title="Gerar e exportar PDF oficial com a lista de especialidades"
+              >
+                <FileDown size={15} strokeWidth={2.5} />
+                <span className="hidden sm:inline">Gerar PDF</span>
+                <span className="sm:hidden">PDF</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleOpenAddModal()}
+                className="glassy-gradient-card glass-tint-emerald px-3.5 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs uppercase tracking-wider shadow-md active:scale-95 transition-all flex items-center gap-1.5 shrink-0 cursor-pointer"
+              >
+                <Plus size={15} strokeWidth={3} />
+                <span className="hidden sm:inline">Nova Especialidade</span>
+                <span className="sm:hidden">Nova</span>
+              </button>
+            </div>
+
+            {/* Banner Lista de Compras quando Preciso Comprar ativo */}
+            {completedFilterTab === 'PENDING' && completedCounts.pending > 0 && (
+              <div className="p-3 bg-rose-50/90 dark:bg-rose-950/40 rounded-2xl border border-rose-200 dark:border-rose-900/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 animate-in fade-in backdrop-blur-sm">
+                <div className="min-w-0 text-left">
+                  <h5 className="text-xs font-black text-rose-900 dark:text-rose-200 uppercase tracking-tight truncate">
+                    Lista de Compras ({completedCounts.pending} insígnias a comprar)
+                  </h5>
+                  <p className="text-[10px] text-rose-700 dark:text-rose-400 font-medium truncate">
+                    Baixe a folha de compras em PDF ou copie o pedido formatado
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+                  <button
+                    type="button"
+                    onClick={() => handleGeneratePDF('PENDING_ONLY')}
+                    className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-black text-[11px] uppercase tracking-wider shadow-sm flex items-center gap-1.5 active:scale-95 transition-all cursor-pointer"
+                    title="Baixar folha de compras em PDF"
+                  >
+                    <FileDown size={13} strokeWidth={2.5} />
+                    <span>Baixar PDF</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleCopyWishlist}
+                    className="px-3 py-1.5 rounded-xl bg-slate-900 dark:bg-slate-700 hover:bg-slate-800 text-white font-black text-[11px] uppercase tracking-wider shadow-sm flex items-center gap-1.5 active:scale-95 transition-all cursor-pointer"
+                  >
+                    {copyFeedback ? <Check size={13} strokeWidth={3} /> : <Copy size={13} />}
+                    <span>{copyFeedback ? 'Copiada!' : 'Copiar'}</span>
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Lista com Rolagem na área útil */}
+          <div
+            onScroll={(e) => {
+              const top = e.currentTarget.scrollTop;
+              if (top > 25 && !isModalScrolled) {
+                setIsModalScrolled(true);
+              } else if (top <= 25 && isModalScrolled) {
+                setIsModalScrolled(false);
+              }
+            }}
+            className="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-8 pb-24 md:pb-8 space-y-3 scrollbar-hide"
+          >
+            {filteredCompletedList.length === 0 ? (
+              <div className="text-center py-16 px-4 space-y-3">
+                <div className="w-16 h-16 rounded-3xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center mx-auto shadow-inner">
+                  <Award size={32} className="opacity-60" />
+                </div>
+                <div className="space-y-1">
+                  <h4 className="text-sm font-black text-slate-700 dark:text-slate-300 uppercase tracking-tight">
+                    {completedFilterTab === 'PURCHASED' ? 'Nenhuma insígnia comprada ainda' : completedFilterTab === 'PENDING' ? 'Nenhuma insígnia pendente de compra' : 'Nenhuma especialidade concluída'}
+                  </h4>
+                  <p className="text-xs text-slate-400 dark:text-slate-500 max-w-xs mx-auto">
+                    {completedSearchTerm
+                      ? 'Tente outro termo na busca acima.'
+                      : 'Clique no botão abaixo para adicionar a primeira especialidade concluída.'}
+                  </p>
+                </div>
+                {!completedSearchTerm && (
+                  <button
+                    type="button"
+                    onClick={() => handleOpenAddModal()}
+                    className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs uppercase tracking-wider rounded-xl shadow-md transition-all active:scale-95 cursor-pointer inline-flex items-center gap-1.5"
+                  >
+                    <Plus size={15} strokeWidth={3} />
+                    <span>Registrar Conclusão</span>
+                  </button>
+                )}
+              </div>
+            ) : (
+              filteredCompletedList.map((item) => {
+                const isInSash = likedIds.includes(String(item.specialtyId));
+                return (
+                  <div
+                    key={item.specialtyId}
+                    className={`glassy-surface-card border rounded-2xl p-3.5 sm:p-4 shadow-sm hover:shadow-md transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 group text-left ${
+                      !item.purchased
+                        ? 'bg-rose-500/[0.06] dark:bg-rose-950/[0.22] border-rose-200 dark:border-rose-900/60'
+                        : 'bg-white dark:bg-slate-800/90 border-slate-100 dark:border-slate-700/80'
+                    }`}
+                  >
+                    {/* Lado Esquerdo: Imagem + Detalhes */}
+                    <div className="flex items-center gap-3.5 min-w-0 flex-1">
+                      <div className="w-14 h-14 flex items-center justify-center shrink-0">
+                        {item.logo ? (
+                          <img
+                            src={item.logo}
+                            alt={item.name}
+                            className="w-full h-full object-contain filter drop-shadow-[0_2px_6px_rgba(0,0,0,0.3)] select-none pointer-events-none"
+                            loading="lazy"
+                          />
+                        ) : (
+                          <Award size={26} className="text-slate-400" />
+                        )}
+                      </div>
+
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <h4 className="font-black text-slate-800 dark:text-white text-xs sm:text-sm uppercase tracking-tight truncate leading-tight">
+                            {item.name}
+                          </h4>
+                          {item.code && (
+                            <span className="text-[10px] font-black text-indigo-500 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/50 px-1.5 py-0.2 rounded-md">
+                              {item.code}
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="flex items-center gap-2 flex-wrap text-[11px] text-slate-500 dark:text-slate-400">
+                          <span className="inline-flex items-center gap-1 font-bold text-slate-700 dark:text-slate-300">
+                            <Calendar size={12} className="text-emerald-500" />
+                            <span>{formatBirthDate(item.completionDate)}</span>
+                          </span>
+                          {item.area && (
+                            <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
+                              {item.area}
+                            </span>
+                          )}
+                        </div>
+
+                        {(item.instructor || item.notes) && (
+                          <p className="text-[10px] text-slate-400 dark:text-slate-500 truncate">
+                            {item.instructor && <span className="font-bold text-slate-600 dark:text-slate-400">Instrutor: {item.instructor} • </span>}
+                            {item.notes}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Lado Direito: Alternador de Compra + Ações */}
+                    <div className="flex items-center justify-between sm:justify-end gap-2 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100 dark:border-slate-700/50">
+                      <button
+                        type="button"
+                        onClick={() => togglePurchaseStatus(item.specialtyId)}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer shadow-xs ${
+                          item.purchased
+                            ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/25'
+                            : 'bg-rose-500/20 text-rose-700 dark:text-rose-300 border border-rose-500/40 hover:bg-rose-500/30'
+                        }`}
+                        title={`Clique para alternar para ${item.purchased ? '"Preciso Comprar"' : '"Já Comprei"'}`}
+                      >
+                        {item.purchased ? (
+                          <>
+                            <Check size={13} strokeWidth={3} className="text-emerald-600 dark:text-emerald-400" />
+                            <span>Já Comprei</span>
+                          </>
+                        ) : (
+                          <>
+                            <ShoppingBag size={13} className="text-rose-600 dark:text-rose-400" />
+                            <span>Preciso Comprar</span>
+                          </>
+                        )}
+                      </button>
+
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => toggleLike(Number(item.specialtyId))}
+                          className={`w-8 h-8 rounded-xl flex items-center justify-center transition-all active:scale-90 cursor-pointer ${
+                            isInSash
+                              ? 'bg-emerald-600 text-white shadow-xs'
+                              : 'bg-slate-100 dark:bg-slate-700 text-slate-400 hover:text-emerald-500'
+                          }`}
+                          title={isInSash ? 'Na Faixa Oficial (Clique para remover)' : 'Adicionar à Faixa Oficial'}
+                        >
+                          <Award size={15} />
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleOpenEditModal(item)}
+                          className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600 flex items-center justify-center transition-all active:scale-90 cursor-pointer"
+                          title="Editar data ou notas"
+                        >
+                          <Edit3 size={14} />
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteCompleted(item.specialtyId)}
+                          className="w-8 h-8 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-500 hover:bg-rose-100 dark:hover:bg-rose-900/40 flex items-center justify-center transition-all active:scale-90 cursor-pointer"
+                          title="Excluir"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </div>
+      ) : (
       <div 
         ref={scrollContainerRef}
         onScroll={handleScroll}
@@ -3477,18 +3651,35 @@ const Profile: React.FC<ProfileProps> = ({ club, onBack, onLogout, onOpenAdmin }
             </h4>
           </div>
           
-          <button 
-            onClick={onLogout}
-            className={`w-11 h-11 rounded-2xl active:scale-90 transition-all flex items-center justify-center pointer-events-auto ${
-              isHeaderScrolled
-                ? 'bg-white dark:bg-slate-800 text-red-500 border border-slate-100 dark:border-slate-700 shadow-sm mr-0'
-                : 'bg-white/20 hover:bg-white/30 text-white backdrop-blur-md border border-white/25 shadow-sm mr-0.5'
-            }`}
-            title="Sair da Conta"
-            aria-label="Sair da Conta"
-          >
-            <LogOut size={18} />
-          </button>
+          <div className="flex items-center gap-1.5 pointer-events-auto">
+            {onOpenSettings && (
+              <button
+                type="button"
+                onClick={onOpenSettings}
+                className={`md:hidden w-11 h-11 rounded-2xl active:scale-90 transition-all flex items-center justify-center cursor-pointer ${
+                  isHeaderScrolled
+                    ? 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-200 border border-slate-100 dark:border-slate-700 shadow-sm'
+                    : 'bg-white/20 hover:bg-white/30 text-white backdrop-blur-md border border-white/25 shadow-sm'
+                }`}
+                title="Ajustes"
+                aria-label="Ajustes"
+              >
+                <Settings size={18} />
+              </button>
+            )}
+            <button 
+              onClick={onLogout}
+              className={`w-11 h-11 rounded-2xl active:scale-90 transition-all flex items-center justify-center cursor-pointer ${
+                isHeaderScrolled
+                  ? 'bg-white dark:bg-slate-800 text-red-500 border border-slate-100 dark:border-slate-700 shadow-sm mr-0'
+                  : 'bg-white/20 hover:bg-white/30 text-white backdrop-blur-md border border-white/25 shadow-sm mr-0.5'
+              }`}
+              title="Sair da Conta"
+              aria-label="Sair da Conta"
+            >
+              <LogOut size={18} />
+            </button>
+          </div>
         </div>
 
         {/* Header Visual do Perfil com Foto, Nome e Função na Esquerda, Demais Informações ao Lado */}
@@ -3637,15 +3828,19 @@ const Profile: React.FC<ProfileProps> = ({ club, onBack, onLogout, onOpenAdmin }
           <div className="grid grid-cols-2 gap-3">
             <button 
               onClick={() => setIsEditing(true)} 
-              style={{ backgroundColor: currentThemeColor }} 
-              className="py-3.5 px-3 rounded-2xl text-white font-black uppercase text-xs tracking-wider shadow-lg active:scale-95 transition-all flex items-center justify-center space-x-2 border border-white/10"
+              style={{
+                backgroundColor: currentThemeColor,
+                '--glass-rgb': hexToGlassRgb(currentThemeColor),
+                '--glass-ink-rgb': hexToGlassRgb(currentThemeColor),
+              } as React.CSSProperties} 
+              className="glassy-gradient-card overflow-hidden py-3.5 px-3 rounded-2xl text-white font-black uppercase text-xs tracking-wider shadow-lg active:scale-95 transition-all flex items-center justify-center space-x-2 border border-white/10"
             >
               <Settings size={18} />
               <span>Editar Perfil</span>
             </button>
             <button 
               onClick={() => setIsSashView(true)}
-              className="py-3.5 px-3 bg-emerald-600 hover:bg-emerald-700 rounded-2xl text-white font-black uppercase text-xs tracking-wider shadow-lg shadow-emerald-600/20 active:scale-95 transition-all flex items-center justify-center space-x-2 border border-emerald-500/20"
+              className="glassy-gradient-card glass-tint-emerald overflow-hidden py-3.5 px-3 bg-emerald-600 hover:bg-emerald-700 rounded-2xl text-white font-black uppercase text-xs tracking-wider shadow-lg shadow-emerald-600/20 active:scale-95 transition-all flex items-center justify-center space-x-2 border border-emerald-500/20"
             >
               <Award size={18} />
               <span>Minha Faixa</span>
@@ -3658,7 +3853,7 @@ const Profile: React.FC<ProfileProps> = ({ club, onBack, onLogout, onOpenAdmin }
           </div>
 
           {/* Card em Destaque: Minhas Especialidades Concluídas & Controle de Compra de Insígnias */}
-          <div className="bg-white dark:bg-slate-800/90 rounded-[28px] border border-slate-200/80 dark:border-slate-700/80 shadow-md hover:shadow-lg transition-all p-4 sm:p-5 flex flex-col gap-3.5 text-left">
+          <div className="glassy-surface-card bg-white dark:bg-slate-800/90 rounded-[28px] border border-slate-200/80 dark:border-slate-700/80 shadow-md hover:shadow-lg transition-all p-4 sm:p-5 flex flex-col gap-3.5 text-left">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-center gap-3.5 min-w-0">
                 <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-500 to-amber-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-amber-500/25">
@@ -3684,7 +3879,7 @@ const Profile: React.FC<ProfileProps> = ({ club, onBack, onLogout, onOpenAdmin }
                 <button
                   type="button"
                   onClick={() => handleOpenAddModal()}
-                  className="px-3.5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-black text-xs uppercase tracking-wider shadow-md shadow-amber-500/20 active:scale-95 transition-all flex items-center gap-1.5 cursor-pointer"
+                  className="glassy-gradient-card glass-tint-amber overflow-hidden px-3.5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-black text-xs uppercase tracking-wider shadow-md shadow-amber-500/20 active:scale-95 transition-all flex items-center gap-1.5 cursor-pointer"
                   title="Registrar nova especialidade concluída"
                 >
                   <Plus size={15} strokeWidth={3} />
@@ -3693,7 +3888,7 @@ const Profile: React.FC<ProfileProps> = ({ club, onBack, onLogout, onOpenAdmin }
                 <button
                   type="button"
                   onClick={() => setIsCompletedModalOpen(true)}
-                  className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-950 dark:bg-slate-700 dark:hover:bg-slate-600 text-white font-black text-xs uppercase tracking-wider shadow-md active:scale-95 transition-all flex items-center gap-1.5 cursor-pointer"
+                  className="glassy-gradient-card glass-tint-slate overflow-hidden px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-950 dark:bg-slate-700 dark:hover:bg-slate-600 text-white font-black text-xs uppercase tracking-wider shadow-md active:scale-95 transition-all flex items-center gap-1.5 cursor-pointer"
                   title="Ver todas e gerenciar compras"
                 >
                   <span>Gerenciar</span>
@@ -3795,7 +3990,7 @@ const Profile: React.FC<ProfileProps> = ({ club, onBack, onLogout, onOpenAdmin }
               {onOpenAdmin && (
                 <button 
                   onClick={onOpenAdmin}
-                  className="py-3.5 bg-slate-900 dark:bg-slate-800 hover:bg-slate-950 text-white rounded-2xl font-black uppercase text-xs tracking-wider shadow-lg border border-slate-700 active:scale-95 transition-all flex items-center justify-center space-x-2.5 cursor-pointer"
+                  className="glassy-gradient-card glass-tint-slate overflow-hidden py-3.5 bg-slate-900 dark:bg-slate-800 hover:bg-slate-950 text-white rounded-2xl font-black uppercase text-xs tracking-wider shadow-lg border border-slate-700 active:scale-95 transition-all flex items-center justify-center space-x-2.5 cursor-pointer"
                 >
                   <Shield size={18} className="text-indigo-400" />
                   <span>Painel Administrativo</span>
@@ -3811,7 +4006,7 @@ const Profile: React.FC<ProfileProps> = ({ club, onBack, onLogout, onOpenAdmin }
                     .catch(console.warn)
                     .finally(() => setIsLoadingReports(false));
                 }}
-                className="py-3.5 bg-gradient-to-r from-amber-600 to-amber-700 hover:from-amber-700 hover:to-amber-800 text-white rounded-2xl font-black uppercase text-xs tracking-wider shadow-lg shadow-amber-600/25 border border-amber-500/30 active:scale-95 transition-all flex items-center justify-center space-x-2.5 cursor-pointer"
+                className="glassy-gradient-card glass-tint-amber overflow-hidden py-3.5 bg-gradient-to-r from-amber-600 to-amber-700 hover:from-amber-700 hover:to-amber-800 text-white rounded-2xl font-black uppercase text-xs tracking-wider shadow-lg shadow-amber-600/25 border border-amber-500/30 active:scale-95 transition-all flex items-center justify-center space-x-2.5 cursor-pointer"
               >
                 <AlertTriangle size={18} className="text-amber-200" />
                 <span>Reportes de Erros</span>
@@ -4914,6 +5109,7 @@ const Profile: React.FC<ProfileProps> = ({ club, onBack, onLogout, onOpenAdmin }
             </div>
           </div>
         </div>
+      )}
 
       {/* Botão Voltar ao Topo */}
       {showScrollTop && (

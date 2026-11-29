@@ -1327,6 +1327,7 @@ REGRAS OBRIGATÓRIAS:
       subtitle: 'Treino cronometrado com referências bíblicas, heróis da fé e história denominacional',
       icon: BookOpen,
       gradient: 'from-blue-600 via-indigo-600 to-blue-500',
+      glassTint: 'glass-tint-blue',
       badge: 'Concurso Bíblico'
     },
     {
@@ -1335,6 +1336,7 @@ REGRAS OBRIGATÓRIAS:
       subtitle: 'Organização do Clube, Diretoria, Comissões, Sistema de Unidades, Cerimônias, Finanças, SGC e Disciplina',
       icon: FileText,
       gradient: 'from-red-700 via-rose-600 to-red-500',
+      glassTint: 'glass-tint-red',
       badge: 'Manual Oficial DBV'
     },
     {
@@ -1349,6 +1351,7 @@ REGRAS OBRIGATÓRIAS:
       gradient: isPathfinder
         ? 'from-[#dc371b] via-[#b91c1c] to-[#ef4444]'
         : 'from-[#800000] via-[#660000] to-[#991b1b]',
+      glassTint: isPathfinder ? 'glass-tint-red' : 'glass-tint-crimson',
       badge: 'Cultura & Tradição'
     },
     ...(isPathfinder
@@ -1359,6 +1362,7 @@ REGRAS OBRIGATÓRIAS:
             subtitle: 'Escrituras, Trindade, Pai, Filho, Espírito Santo, Criação, Natureza Humana, Grande Conflito e Salvação',
             icon: Book,
             gradient: 'from-emerald-600 via-teal-600 to-emerald-500',
+            glassTint: 'glass-tint-emerald',
             badge: 'Capítulos 1 a 10'
           },
           {
@@ -1367,6 +1371,7 @@ REGRAS OBRIGATÓRIAS:
             subtitle: 'Crescer em Cristo, Igreja, Remanescente, Unidade, Batismo, Santa Ceia, Dons, Profecia, Lei e Sábado',
             icon: Book,
             gradient: 'from-teal-700 via-cyan-600 to-teal-500',
+            glassTint: 'glass-tint-teal',
             badge: 'Capítulos 11 a 20'
           },
           {
@@ -1375,6 +1380,7 @@ REGRAS OBRIGATÓRIAS:
             subtitle: 'Mordomia, Conduta Cristã, Casamento e Família, Santuário Celestial, Segunda Vinda, Milênio e Nova Terra',
             icon: Book,
             gradient: 'from-purple-700 via-violet-600 to-indigo-600',
+            glassTint: 'glass-tint-purple',
             badge: 'Capítulos 21 a 28'
           }
         ]
@@ -1385,6 +1391,7 @@ REGRAS OBRIGATÓRIAS:
       subtitle: 'Desafio visual: veja apenas o emblema oficial da especialidade e acerte o nome!',
       icon: Award,
       gradient: 'from-amber-600 via-orange-600 to-amber-500',
+      glassTint: 'glass-tint-amber',
       badge: `${specialtiesCatalog.length || (isPathfinder ? 534 : 125)} Insígnias Reais`
     }
   ];
@@ -1398,20 +1405,20 @@ REGRAS OBRIGATÓRIAS:
     const ActiveArenaIcon = activeArenaCard.icon;
 
     return (
-      <div className="animate-slide-in h-full min-h-0 w-full overflow-y-auto scrollbar-hide pb-20">
-        <div className="max-w-5xl mx-auto space-y-4 sm:space-y-5 pt-1">
+      <div className="animate-slide-in h-full min-h-0 w-full overflow-y-auto scrollbar-hide px-3.5 sm:px-5 md:px-8 lg:px-10 pt-1.5 md:pt-2 pb-20">
+        <div className="max-w-5xl mx-auto space-y-4 sm:space-y-5">
           {/* Banner Superior Compacto */}
-          <div className="bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 rounded-[22px] sm:rounded-[28px] p-4 sm:p-5 text-white shadow-md border border-white/10 relative overflow-hidden">
+          <div className="glassy-gradient-card glass-tint-indigo bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 rounded-[22px] sm:rounded-[28px] p-4 sm:p-5 text-white shadow-md border border-white/10 relative overflow-hidden">
             <div className="relative z-10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <div className="min-w-0 space-y-1">
-                <div className="inline-flex items-center space-x-1.5 px-2.5 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/30 text-amber-300 text-[9px] sm:text-[10px] font-black uppercase tracking-widest">
+                <div className="inline-flex items-center space-x-1.5 px-2.5 py-0.5 rounded-full bg-white/20 border border-white/25 text-amber-300 text-[9px] sm:text-[10px] font-black uppercase tracking-widest">
                   <Trophy size={11} />
                   <span>Concursos • {isPathfinder ? 'Desbravadores' : 'Aventureiros'}</span>
                 </div>
                 <h3 className="text-base sm:text-xl font-black uppercase tracking-tight leading-tight">
                   Escolha a Modalidade do Quiz
                 </h3>
-                <p className="text-[11px] sm:text-xs text-slate-300 font-medium">
+                <p className="text-[11px] sm:text-xs text-white/80 font-medium">
                   Toque em uma modalidade abaixo para configurar as rodadas, o tempo e iniciar o desafio.
                 </p>
               </div>
@@ -1421,7 +1428,7 @@ REGRAS OBRIGATÓRIAS:
                   <button
                     type="button"
                     onClick={onOpenLiveExam}
-                    className="px-3.5 py-2 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-white font-black text-[11px] uppercase tracking-wider shadow-md flex items-center gap-1.5 cursor-pointer"
+                    className="glassy-gradient-card glass-tint-amber overflow-hidden px-3.5 py-2 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-white font-black text-[11px] uppercase tracking-wider shadow-md border border-white/25 flex items-center gap-1.5 cursor-pointer transition-all"
                   >
                     <QrCode size={15} />
                     <span>Prova c/ QR Code (Anti-Cola)</span>
@@ -1429,10 +1436,10 @@ REGRAS OBRIGATÓRIAS:
                 )}
 
                 {activeArenaRecord && activeArenaRecord.gamesPlayed > 0 && (
-                  <div className="bg-white/10 backdrop-blur-md border border-white/15 rounded-2xl px-3.5 py-2 shrink-0 flex items-center space-x-2.5">
+                  <div className="bg-white/20 backdrop-blur-md border border-white/25 rounded-2xl px-3.5 py-2 shrink-0 flex items-center space-x-2.5">
                     <Star size={18} className="text-amber-300 shrink-0" fill="currentColor" />
                     <div className="text-left sm:text-right leading-tight">
-                      <span className="text-[8.5px] font-black uppercase tracking-wider text-slate-300 block">
+                      <span className="text-[8.5px] font-black uppercase tracking-wider text-white/80 block">
                         Melhor Recorde
                       </span>
                       <span className="text-xs sm:text-sm font-black text-white">
@@ -1458,7 +1465,7 @@ REGRAS OBRIGATÓRIAS:
                     setSelectedArena(card.id);
                     setIsSetupModalOpen(true);
                   }}
-                  className={`w-full relative overflow-hidden bg-gradient-to-br ${card.gradient} rounded-[20px] sm:rounded-[22px] px-4 py-3 sm:p-4 text-left text-white transition-all flex items-center justify-between gap-3 shadow-md hover:shadow-xl hover:-translate-y-0.5 active:scale-[0.98] border border-white/20 cursor-pointer group`}
+                  className={`glassy-gradient-card ${card.glassTint} w-full relative overflow-hidden bg-gradient-to-br ${card.gradient} rounded-[20px] sm:rounded-[22px] px-4 py-3 sm:p-4 text-left text-white transition-all flex items-center justify-between gap-3 shadow-md hover:shadow-xl hover:-translate-y-0.5 active:scale-[0.98] border border-white/20 cursor-pointer group`}
                 >
                   <div className="absolute -right-3 -bottom-3 text-white/15 pointer-events-none group-hover:scale-110 transition-transform duration-300">
                     <IconComp className="w-20 h-20 stroke-[1.4]" />
@@ -1471,11 +1478,11 @@ REGRAS OBRIGATÓRIAS:
 
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-1.5 mb-0.5">
-                        <span className="text-[8.5px] sm:text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-black/25 text-white/95">
+                        <span className="text-[8.5px] sm:text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/20 border border-white/25 text-white">
                           {card.badge}
                         </span>
                         {record && record.gamesPlayed > 0 && (
-                          <span className="text-[8.5px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-400/25 border border-amber-300/40 text-amber-200">
+                          <span className="text-[8.5px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/20 border border-white/30 text-amber-200">
                             {record.bestScore} pts ({record.bestAccuracy}%)
                           </span>
                         )}
@@ -1507,12 +1514,12 @@ REGRAS OBRIGATÓRIAS:
               >
                 <div
                   onClick={(e) => e.stopPropagation()}
-                  className="w-full max-w-md max-h-[90vh] overflow-y-auto bg-white dark:bg-[#111827] text-slate-900 dark:text-white rounded-[28px] p-5 sm:p-6 shadow-2xl border border-slate-200 dark:border-slate-700/80 space-y-4 relative animate-slide-up"
+                  className="glassy-surface-card w-full max-w-md max-h-[90vh] overflow-y-auto bg-white dark:bg-[#111827] text-slate-900 dark:text-white rounded-[28px] p-5 sm:p-6 shadow-2xl border border-slate-200 dark:border-slate-700/80 space-y-4 relative animate-slide-up"
                 >
                 {/* Cabeçalho do Modal com a Modalidade Selecionada e Botão Fechar */}
                 <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className={`w-10 h-10 rounded-2xl bg-gradient-to-br ${activeArenaCard.gradient} flex items-center justify-center text-white shrink-0 shadow-sm`}>
+                    <div className={`glassy-gradient-card ${activeArenaCard.glassTint} overflow-hidden w-10 h-10 rounded-2xl bg-gradient-to-br ${activeArenaCard.gradient} flex items-center justify-center text-white shrink-0 shadow-sm border border-white/25`}>
                       <ActiveArenaIcon size={20} strokeWidth={2.3} />
                     </div>
                     <div className="min-w-0">
@@ -1527,7 +1534,7 @@ REGRAS OBRIGATÓRIAS:
                   <button
                     type="button"
                     onClick={() => setIsSetupModalOpen(false)}
-                    className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+                    className="glassy-pill-chip w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center shrink-0 transition-colors cursor-pointer border border-slate-200/70 dark:border-white/10"
                     title="Fechar"
                   >
                     <X size={16} strokeWidth={2.5} />
@@ -1539,7 +1546,7 @@ REGRAS OBRIGATÓRIAS:
                   <label className="text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-widest block mb-2">
                     Rodadas
                   </label>
-                  <div className="grid grid-cols-3 gap-1.5 bg-slate-100 dark:bg-[#0b0f19] p-1.5 rounded-2xl border border-slate-200/80 dark:border-slate-800/80">
+                  <div className="glassy-pill-chip grid grid-cols-3 gap-1.5 bg-slate-100 dark:bg-[#0b0f19] p-1.5 rounded-2xl border border-slate-200/80 dark:border-slate-800/80">
                     {[5, 10, 15].map((cnt) => (
                       <button
                         key={cnt}
@@ -1547,7 +1554,7 @@ REGRAS OBRIGATÓRIAS:
                         onClick={() => setQuestionLimit(cnt)}
                         className={`py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer ${
                           questionLimit === cnt
-                            ? 'bg-indigo-600 text-white shadow-sm'
+                            ? 'glassy-gradient-card glass-tint-indigo overflow-hidden bg-indigo-600 text-white shadow-sm border border-indigo-400/40'
                             : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
                         }`}
                       >
@@ -1562,7 +1569,7 @@ REGRAS OBRIGATÓRIAS:
                   <label className="text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-widest block mb-2">
                     Tempo / Questão
                   </label>
-                  <div className="grid grid-cols-3 gap-1.5 bg-slate-100 dark:bg-[#0b0f19] p-1.5 rounded-2xl border border-slate-200/80 dark:border-slate-800/80">
+                  <div className="glassy-pill-chip grid grid-cols-3 gap-1.5 bg-slate-100 dark:bg-[#0b0f19] p-1.5 rounded-2xl border border-slate-200/80 dark:border-slate-800/80">
                     {[
                       { sec: 15, label: '15s' },
                       { sec: 25, label: '25s' },
@@ -1574,7 +1581,7 @@ REGRAS OBRIGATÓRIAS:
                         onClick={() => setSecondsPerQuestion(t.sec)}
                         className={`py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer ${
                           secondsPerQuestion === t.sec
-                            ? 'bg-indigo-600 text-white shadow-sm'
+                            ? 'glassy-gradient-card glass-tint-indigo overflow-hidden bg-indigo-600 text-white shadow-sm border border-indigo-400/40'
                             : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
                         }`}
                       >
@@ -1589,13 +1596,13 @@ REGRAS OBRIGATÓRIAS:
                   <label className="text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-widest block mb-2">
                     Avanço para a Próxima Pergunta
                   </label>
-                  <div className="grid grid-cols-2 gap-1.5 bg-slate-100 dark:bg-[#0b0f19] p-1.5 rounded-2xl border border-slate-200/80 dark:border-slate-800/80">
+                  <div className="glassy-pill-chip grid grid-cols-2 gap-1.5 bg-slate-100 dark:bg-[#0b0f19] p-1.5 rounded-2xl border border-slate-200/80 dark:border-slate-800/80">
                     <button
                       type="button"
                       onClick={() => handleToggleAutoAdvance(false)}
                       className={`py-2.5 px-2 rounded-xl text-[11px] font-black uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
                         !autoAdvanceNext
-                          ? 'bg-indigo-600 text-white shadow-sm'
+                          ? 'glassy-gradient-card glass-tint-indigo overflow-hidden bg-indigo-600 text-white shadow-sm border border-indigo-400/40'
                           : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
                       }`}
                     >
@@ -1607,7 +1614,7 @@ REGRAS OBRIGATÓRIAS:
                       onClick={() => handleToggleAutoAdvance(true)}
                       className={`py-2.5 px-2 rounded-xl text-[11px] font-black uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
                         autoAdvanceNext
-                          ? 'bg-indigo-600 text-white shadow-sm'
+                          ? 'glassy-gradient-card glass-tint-indigo overflow-hidden bg-indigo-600 text-white shadow-sm border border-indigo-400/40'
                           : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
                       }`}
                     >
@@ -1624,11 +1631,11 @@ REGRAS OBRIGATÓRIAS:
 
                 {/* Opções Extras para "Qual é esta Especialidade?" */}
                 {selectedArena === 'QUAL_ESPECIALIDADE' ? (
-                  <div className="space-y-2.5 bg-slate-50 dark:bg-[#0b0f19] rounded-2xl p-3 border border-slate-200 dark:border-slate-800">
+                  <div className="glassy-pill-chip space-y-2.5 bg-slate-50 dark:bg-[#0b0f19] rounded-2xl p-3 border border-slate-200 dark:border-slate-800">
                     <select
                       value={selectedSpecialtyAreaFilter}
                       onChange={(e) => setSelectedSpecialtyAreaFilter(e.target.value)}
-                      className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2.5 text-xs font-bold text-slate-800 dark:text-white focus:outline-none"
+                      className="w-full bg-white/80 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2.5 text-xs font-bold text-slate-800 dark:text-white focus:outline-none"
                     >
                       <option value="TODAS">Todas as Áreas ({specialtiesCatalog.length})</option>
                       {availableSpecialtyAreas.map((area) => (
@@ -1657,7 +1664,7 @@ REGRAS OBRIGATÓRIAS:
                     value={customBibleTopic}
                     onChange={(e) => setCustomBibleTopic(e.target.value)}
                     placeholder="Foco opcional p/ IA: Ex: Livro de Daniel, Mateus, ou em branco p/ Geral..."
-                    className="w-full bg-slate-50 dark:bg-[#0b0f19] border border-indigo-200 dark:border-indigo-500/40 focus:border-indigo-500 rounded-2xl px-4 py-3 text-xs sm:text-sm font-medium text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none"
+                    className="glassy-pill-chip w-full bg-slate-50 dark:bg-[#0b0f19] border border-indigo-200 dark:border-indigo-500/40 focus:border-indigo-500 rounded-2xl px-4 py-3 text-xs sm:text-sm font-medium text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none"
                   />
                 )}
 
@@ -1667,7 +1674,7 @@ REGRAS OBRIGATÓRIAS:
                     type="button"
                     disabled={isGeneratingAiQuiz || (selectedArena === 'QUAL_ESPECIALIDADE' && isLoadingCatalog)}
                     onClick={handleStartStandardQuiz}
-                    className="w-full py-3.5 px-5 bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 text-white rounded-2xl font-black uppercase tracking-wider text-xs sm:text-sm shadow-lg shadow-indigo-500/25 active:scale-[0.98] transition-all flex items-center justify-center space-x-2 disabled:opacity-50 cursor-pointer"
+                    className="glassy-gradient-card glass-tint-indigo overflow-hidden w-full py-3.5 px-5 bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 text-white rounded-2xl font-black uppercase tracking-wider text-xs sm:text-sm shadow-lg shadow-indigo-500/25 border border-white/25 active:scale-[0.98] transition-all flex items-center justify-center space-x-2 disabled:opacity-50 cursor-pointer"
                   >
                     <Play size={16} fill="currentColor" />
                     <span>
@@ -1682,7 +1689,7 @@ REGRAS OBRIGATÓRIAS:
                       type="button"
                       disabled={isGeneratingAiQuiz}
                       onClick={handleStartAiGeneratedQuiz}
-                      className="w-full py-3.5 px-5 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-white rounded-2xl font-black uppercase tracking-wider text-xs sm:text-sm shadow-lg shadow-amber-500/25 active:scale-[0.98] transition-all flex items-center justify-center space-x-2 disabled:opacity-50 cursor-pointer"
+                      className="glassy-gradient-card glass-tint-amber overflow-hidden w-full py-3.5 px-5 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-white rounded-2xl font-black uppercase tracking-wider text-xs sm:text-sm shadow-lg shadow-amber-500/25 border border-white/25 active:scale-[0.98] transition-all flex items-center justify-center space-x-2 disabled:opacity-50 cursor-pointer"
                     >
                       {isGeneratingAiQuiz ? (
                         <>
@@ -1704,7 +1711,7 @@ REGRAS OBRIGATÓRIAS:
           )}
 
           {/* 3. Créditos e Fontes Oficiais das Questões */}
-          <div className="bg-white dark:bg-slate-800 rounded-[24px] p-4 sm:p-5 border border-slate-200/80 dark:border-slate-700 shadow-xs">
+          <div className="glassy-surface-card bg-white dark:bg-slate-800 rounded-[24px] p-4 sm:p-5 border border-slate-200/80 dark:border-slate-700 shadow-xs">
             <div className="flex items-start gap-3">
               <div className="w-9 h-9 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200/60 dark:border-indigo-800/50 flex items-center justify-center text-indigo-600 dark:text-indigo-400 shrink-0">
                 <BookOpen size={18} />
@@ -1743,17 +1750,17 @@ REGRAS OBRIGATÓRIAS:
     const isUrgent = timeLeft <= 6 && !isAnswerLocked;
 
     return (
-      <div className="animate-fade-in h-full min-h-0 w-full max-w-5xl mx-auto flex flex-col justify-between gap-2.5 pb-1 overflow-hidden">
+      <div className="animate-fade-in h-full min-h-0 w-full max-w-5xl mx-auto flex flex-col justify-between gap-2.5 px-3.5 sm:px-5 md:px-8 lg:px-10 pt-1.5 md:pt-2 pb-2 overflow-hidden">
         {/* Barra Superior Compacta + Barra de Progresso */}
         <div className="shrink-0 space-y-1.5">
-          <div className="bg-white dark:bg-slate-800 rounded-2xl px-3.5 py-2 sm:px-5 sm:py-3 shadow-xs border border-slate-100 dark:border-slate-700 flex items-center justify-between gap-2">
+          <div className="glassy-surface-card bg-white dark:bg-slate-800 rounded-2xl px-3.5 py-2 sm:px-5 sm:py-3 shadow-xs border border-slate-100 dark:border-slate-700 flex items-center justify-between gap-2">
             <div className="min-w-0 flex-1">
               <div className="flex items-center space-x-2">
                 <span className="text-[10px] sm:text-xs font-black uppercase tracking-widest text-indigo-600 dark:text-indigo-400 shrink-0">
                   Pergunta {currentIdx + 1} de {activeQuestions.length}
                 </span>
                 {streak >= 2 && (
-                  <span className="px-2 py-0.5 rounded-lg bg-amber-100 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300 font-black text-[9px] uppercase inline-flex items-center space-x-1">
+                  <span className="glassy-pill-chip px-2 py-0.5 rounded-lg bg-amber-100 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300 font-black text-[9px] uppercase inline-flex items-center space-x-1">
                     <Flame size={11} fill="currentColor" />
                     <span>{streak}x</span>
                   </span>
@@ -1766,7 +1773,7 @@ REGRAS OBRIGATÓRIAS:
 
             {/* Pontos & Relógio Cronômetro */}
             <div className="flex items-center space-x-1.5 sm:space-x-2.5 shrink-0">
-              <div className="px-3 py-1 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-100 dark:border-indigo-900/50 text-indigo-700 dark:text-indigo-300 font-black text-[11px] sm:text-xs tabular-nums">
+              <div className="glassy-pill-chip px-3 py-1 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-100 dark:border-indigo-900/50 text-indigo-700 dark:text-indigo-300 font-black text-[11px] sm:text-xs tabular-nums">
                 {score} pts
               </div>
 
@@ -1774,7 +1781,7 @@ REGRAS OBRIGATÓRIAS:
                 className={`px-3 py-1 rounded-xl font-black text-[11px] sm:text-xs tabular-nums flex items-center space-x-1 border ${
                   isUrgent
                     ? 'bg-red-600 text-white border-red-600 animate-pulse'
-                    : 'bg-slate-100 dark:bg-slate-700 text-slate-800 dark:text-white border-slate-200 dark:border-slate-600'
+                    : 'glassy-pill-chip bg-slate-100 dark:bg-slate-700 text-slate-800 dark:text-white border-slate-200 dark:border-slate-600'
                 }`}
               >
                 <Timer size={13} />
@@ -1799,13 +1806,13 @@ REGRAS OBRIGATÓRIAS:
         </div>
 
         {/* Cartão Principal da Pergunta — No Celular empilhado sem rolagem; no PC Imagem/Questão à Esquerda e Alternativas à Direita */}
-        <div className="flex-1 min-h-0 bg-white dark:bg-slate-800 rounded-[24px] sm:rounded-[30px] p-3.5 sm:p-5 md:p-6 lg:p-7 shadow-md border border-slate-100 dark:border-slate-700 flex flex-col md:grid md:grid-cols-12 justify-between gap-2 md:gap-6 lg:gap-8 overflow-hidden">
+        <div className="glassy-surface-card flex-1 min-h-0 bg-white dark:bg-slate-800 rounded-[24px] sm:rounded-[30px] p-3.5 sm:p-5 md:p-6 lg:p-7 shadow-md border border-slate-100 dark:border-slate-700 flex flex-col md:grid md:grid-cols-12 justify-between gap-2 md:gap-6 lg:gap-8 overflow-hidden">
           {/* COLUNA ESQUERDA NO PC (Topo no Celular): Apenas a Questão (e Insígnia no modo Especialidades) */}
           <div className="md:col-span-5 flex flex-col items-center justify-center text-center space-y-2 md:space-y-4 shrink-0 md:h-full md:border-r md:border-slate-100 md:dark:border-slate-700/70 md:px-4 lg:px-6">
             {currentQ.category === 'QUAL_ESPECIALIDADE' && currentQ.imageUrl && (
               <div className="flex flex-col items-center justify-center space-y-1 md:space-y-2.5">
                 {(showSpecialtyAreaBadgeInQuiz || isAnswerLocked) && currentQ.specialtyArea && (
-                  <span className="px-2.5 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/50 border border-amber-200/60 dark:border-amber-800/60 text-amber-700 dark:text-amber-300 text-[9px] sm:text-[10px] font-black uppercase tracking-widest">
+                  <span className="glassy-pill-chip px-2.5 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/50 border border-amber-200/60 dark:border-amber-800/60 text-amber-700 dark:text-amber-300 text-[9px] sm:text-[10px] font-black uppercase tracking-widest">
                     Área: {currentQ.specialtyArea}
                   </span>
                 )}
@@ -1824,7 +1831,7 @@ REGRAS OBRIGATÓRIAS:
             </h4>
 
             {showCurrentHint && currentQ.hint && !isAnswerLocked && (
-              <div className="w-full px-3 py-2 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 flex items-center space-x-2 text-[11px] sm:text-xs text-amber-900 dark:text-amber-200 animate-fade-in text-left">
+              <div className="glassy-pill-chip w-full px-3 py-2 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 flex items-center space-x-2 text-[11px] sm:text-xs text-amber-900 dark:text-amber-200 animate-fade-in text-left">
                 <Lightbulb size={14} className="text-amber-500 shrink-0" />
                 <span className="font-medium line-clamp-2 md:line-clamp-3">{currentQ.hint}</span>
               </div>
@@ -1841,7 +1848,7 @@ REGRAS OBRIGATÓRIAS:
                   return (
                     <div
                       key={idx}
-                      className="w-full py-2 px-3 sm:py-2.5 sm:px-4 md:py-3.5 md:px-4 rounded-xl md:rounded-2xl border border-dashed border-slate-200 dark:border-slate-700/60 text-slate-300 dark:text-slate-600 text-[11px] sm:text-xs font-bold flex items-center space-x-3 opacity-40 select-none"
+                      className="glassy-pill-chip w-full py-2 px-3 sm:py-2.5 sm:px-4 md:py-3.5 md:px-4 rounded-xl md:rounded-2xl border border-dashed border-slate-200 dark:border-slate-700/60 text-slate-300 dark:text-slate-600 text-[11px] sm:text-xs font-bold flex items-center space-x-3 opacity-40 select-none"
                     >
                       <span className="w-6 h-6 sm:w-7 sm:h-7 md:w-8 md:h-8 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center font-black text-[10px] sm:text-xs">
                         {String.fromCharCode(65 + idx)}
@@ -1855,22 +1862,22 @@ REGRAS OBRIGATÓRIAS:
                 const isChosenOption = selectedOptionIdx === idx;
 
                 let buttonStyle =
-                  'bg-slate-50 hover:bg-indigo-50/60 dark:bg-slate-900/70 dark:hover:bg-slate-700/70 border-slate-200/80 dark:border-slate-700 text-slate-800 dark:text-slate-100';
+                  'glassy-surface-card bg-slate-50 hover:bg-indigo-50/60 dark:bg-slate-900/70 dark:hover:bg-slate-700/70 border-slate-200/80 dark:border-slate-700 text-slate-800 dark:text-slate-100';
                 let letterBadgeStyle =
-                  'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-600';
+                  'glassy-pill-chip bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-600';
 
                 if (isAnswerLocked) {
                   if (isCorrectOption) {
                     buttonStyle =
-                      'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-500 text-emerald-950 dark:text-emerald-100 ring-1 ring-emerald-500/40';
+                      'glassy-gradient-card glass-tint-emerald overflow-hidden bg-emerald-50 dark:bg-emerald-950/60 border-emerald-500 text-emerald-950 dark:text-emerald-100 ring-1 ring-emerald-500/40';
                     letterBadgeStyle = 'bg-emerald-600 text-white border-emerald-600';
                   } else if (isChosenOption && !isCorrectOption) {
                     buttonStyle =
-                      'bg-red-50 dark:bg-red-950/60 border-red-500 text-red-950 dark:text-red-100 ring-1 ring-red-500/40';
+                      'glassy-gradient-card glass-tint-red overflow-hidden bg-red-50 dark:bg-red-950/60 border-red-500 text-red-950 dark:text-red-100 ring-1 ring-red-500/40';
                     letterBadgeStyle = 'bg-red-600 text-white border-red-600';
                   } else {
                     buttonStyle =
-                      'bg-slate-50/50 dark:bg-slate-900/30 border-slate-200/40 dark:border-slate-800 text-slate-400 dark:text-slate-500 opacity-55';
+                      'glassy-pill-chip bg-slate-50/50 dark:bg-slate-900/30 border-slate-200/40 dark:border-slate-800 text-slate-400 dark:text-slate-500 opacity-55';
                   }
                 }
 
@@ -1916,7 +1923,7 @@ REGRAS OBRIGATÓRIAS:
                       type="button"
                       disabled={lifeline5050Used}
                       onClick={handleUse5050}
-                      className="px-2.5 py-1.5 md:px-3.5 md:py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-[9.5px] sm:text-[10px] font-black uppercase tracking-wider hover:bg-indigo-50 dark:hover:bg-slate-700 transition-colors disabled:opacity-35 text-center cursor-pointer"
+                      className="glassy-pill-chip px-2.5 py-1.5 md:px-3.5 md:py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-[9.5px] sm:text-[10px] font-black uppercase tracking-wider hover:bg-indigo-50 dark:hover:bg-slate-700 transition-colors disabled:opacity-35 text-center cursor-pointer"
                     >
                       50/50 (-2)
                     </button>
@@ -1924,7 +1931,7 @@ REGRAS OBRIGATÓRIAS:
                       type="button"
                       disabled={lifelineExtraTimeUsed}
                       onClick={handleUseExtraTime}
-                      className="px-2.5 py-1.5 md:px-3.5 md:py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-[9.5px] sm:text-[10px] font-black uppercase tracking-wider hover:bg-indigo-50 dark:hover:bg-slate-700 transition-colors disabled:opacity-35 inline-flex items-center justify-center gap-1 cursor-pointer"
+                      className="glassy-pill-chip px-2.5 py-1.5 md:px-3.5 md:py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-[9.5px] sm:text-[10px] font-black uppercase tracking-wider hover:bg-indigo-50 dark:hover:bg-slate-700 transition-colors disabled:opacity-35 inline-flex items-center justify-center gap-1 cursor-pointer"
                     >
                       <Clock size={11} />
                       <span>+15s</span>
@@ -1933,7 +1940,7 @@ REGRAS OBRIGATÓRIAS:
                       type="button"
                       disabled={lifelineHintUsed}
                       onClick={handleUseHint}
-                      className="px-2.5 py-1.5 md:px-3.5 md:py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-[9.5px] sm:text-[10px] font-black uppercase tracking-wider hover:bg-indigo-50 dark:hover:bg-slate-700 transition-colors disabled:opacity-35 inline-flex items-center justify-center gap-1 cursor-pointer"
+                      className="glassy-pill-chip px-2.5 py-1.5 md:px-3.5 md:py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-[9.5px] sm:text-[10px] font-black uppercase tracking-wider hover:bg-indigo-50 dark:hover:bg-slate-700 transition-colors disabled:opacity-35 inline-flex items-center justify-center gap-1 cursor-pointer"
                     >
                       <Lightbulb size={11} />
                       <span>Dica</span>
@@ -1943,7 +1950,7 @@ REGRAS OBRIGATÓRIAS:
               ) : (
                 <div className="space-y-1.5 sm:space-y-2 animate-fade-in">
                   <div
-                    className={`px-3 py-1.5 sm:py-2 rounded-xl border text-[10.5px] sm:text-xs leading-snug ${
+                    className={`glassy-pill-chip px-3 py-1.5 sm:py-2 rounded-xl border text-[10.5px] sm:text-xs leading-snug ${
                       selectedOptionIdx === currentQ.correctIndex
                         ? 'bg-emerald-50/80 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800/70 text-emerald-950 dark:text-emerald-100'
                         : 'bg-amber-50/90 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800/70 text-amber-950 dark:text-amber-100'
@@ -1971,7 +1978,7 @@ REGRAS OBRIGATÓRIAS:
                   <button
                     type="button"
                     onClick={handleNextQuestion}
-                    className="w-full py-2.5 sm:py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-black uppercase tracking-widest text-[11px] sm:text-xs shadow-md active:scale-[0.99] transition-all flex items-center justify-center space-x-2 cursor-pointer"
+                    className="glassy-gradient-card glass-tint-indigo overflow-hidden w-full py-2.5 sm:py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-black uppercase tracking-widest text-[11px] sm:text-xs shadow-md border border-white/25 active:scale-[0.99] transition-all flex items-center justify-center space-x-2 cursor-pointer"
                   >
                     <span>
                       {currentIdx + 1 < activeQuestions.length
@@ -2001,16 +2008,16 @@ REGRAS OBRIGATÓRIAS:
   const accuracyPercent = Math.round((correctCount / totalQuestions) * 100);
   const rankBadge =
     accuracyPercent >= 90
-      ? { title: 'Excelência Ouro • Bom de Bíblia!', color: 'text-amber-400', bg: 'from-amber-500 to-yellow-500' }
+      ? { title: 'Excelência Ouro • Bom de Bíblia!', color: 'text-amber-300', bg: 'from-amber-500 to-yellow-500' }
       : accuracyPercent >= 70
-      ? { title: 'Aprovado com Honra • Prata!', color: 'text-emerald-400', bg: 'from-emerald-500 to-teal-500' }
-      : { title: 'Continue Treinando • Bronze', color: 'text-blue-400', bg: 'from-blue-500 to-indigo-500' };
+      ? { title: 'Aprovado com Honra • Prata!', color: 'text-indigo-300', bg: 'from-emerald-500 to-teal-500' }
+      : { title: 'Continue Treinando • Bronze', color: 'text-indigo-300', bg: 'from-blue-500 to-indigo-500' };
 
   return (
-    <div className="animate-slide-in h-full min-h-0 w-full max-w-3xl mx-auto flex flex-col justify-between gap-2.5 pb-1 overflow-hidden">
+    <div className="animate-slide-in h-full min-h-0 w-full max-w-3xl mx-auto flex flex-col justify-between gap-2.5 px-3.5 sm:px-5 md:px-8 lg:px-10 pt-1.5 md:pt-2 pb-2 overflow-hidden">
       {/* Card Compacto de Placar Final */}
-      <div className="bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 rounded-[24px] p-4 sm:p-5 text-white text-center shadow-lg border border-white/10 space-y-3 shrink-0">
-        <div className="flex items-center justify-center space-x-3">
+      <div className="glassy-gradient-card glass-tint-indigo relative overflow-hidden bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 rounded-[24px] p-4 sm:p-5 text-white text-center shadow-lg border border-white/10 space-y-3 shrink-0">
+        <div className="relative z-10 flex items-center justify-center space-x-3">
           <div className={`w-12 h-12 rounded-2xl bg-gradient-to-br ${rankBadge.bg} flex items-center justify-center shadow-md shrink-0`}>
             <Trophy size={24} className="text-white" />
           </div>
@@ -2021,17 +2028,17 @@ REGRAS OBRIGATÓRIAS:
             <h3 className="text-xl sm:text-2xl font-black uppercase tracking-tight leading-none">
               {score} Pontos • {accuracyPercent}%
             </h3>
-            <p className="text-[11px] text-slate-300 mt-0.5">
+            <p className="text-[11px] text-white/80 mt-0.5">
               Acertos: <strong className="text-white">{correctCount}/{totalQuestions}</strong> • Maior Combo: <strong className="text-indigo-300">{maxStreak}x</strong>
             </p>
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-2 pt-1">
+        <div className="relative z-10 grid grid-cols-2 gap-2 pt-1">
           <button
             type="button"
             onClick={handleStartStandardQuiz}
-            className="py-2.5 px-3 bg-white text-slate-900 hover:bg-slate-100 rounded-xl font-black uppercase tracking-wider text-[11px] shadow-xs active:scale-95 transition-all inline-flex items-center justify-center space-x-1.5"
+            className="glassy-gradient-card glass-tint-blue overflow-hidden py-2.5 px-3 bg-white text-slate-900 hover:bg-slate-100 rounded-xl font-black uppercase tracking-wider text-[11px] shadow-xs border border-white/40 active:scale-95 transition-all inline-flex items-center justify-center space-x-1.5 cursor-pointer"
           >
             <RotateCcw size={14} />
             <span>Jogar Novamente</span>
@@ -2039,7 +2046,7 @@ REGRAS OBRIGATÓRIAS:
           <button
             type="button"
             onClick={() => setGameState('SETUP')}
-            className="py-2.5 px-3 bg-white/15 hover:bg-white/25 text-white rounded-xl font-black uppercase tracking-wider text-[11px] border border-white/20 active:scale-95 transition-all inline-flex items-center justify-center space-x-1.5"
+            className="glassy-pill-chip py-2.5 px-3 bg-white/15 hover:bg-white/25 text-white rounded-xl font-black uppercase tracking-wider text-[11px] border border-white/25 active:scale-95 transition-all inline-flex items-center justify-center space-x-1.5 cursor-pointer"
           >
             <span>Trocar Modalidade</span>
           </button>
@@ -2047,7 +2054,7 @@ REGRAS OBRIGATÓRIAS:
       </div>
 
       {/* Revisão Detalhada das Questões da Partida (Rolagem interna limpa) */}
-      <div className="flex-1 min-h-0 bg-white dark:bg-slate-800 rounded-[24px] p-3.5 sm:p-5 shadow-sm border border-slate-100 dark:border-slate-700 flex flex-col overflow-hidden">
+      <div className="glassy-surface-card flex-1 min-h-0 bg-white dark:bg-slate-800 rounded-[24px] p-3.5 sm:p-5 shadow-sm border border-slate-100 dark:border-slate-700 flex flex-col overflow-hidden">
         <h4 className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 px-1 mb-2 shrink-0">
           Gabarito Comentado da Partida ({answerHistory.length} Questões)
         </h4>
@@ -2056,7 +2063,7 @@ REGRAS OBRIGATÓRIAS:
           {answerHistory.map((entry, idx) => (
             <div
               key={idx}
-              className={`p-3 rounded-xl border ${
+              className={`glassy-surface-card p-3 rounded-xl border ${
                 entry.isCorrect
                   ? 'bg-emerald-50/40 dark:bg-emerald-950/20 border-emerald-200/70 dark:border-emerald-900/50'
                   : 'bg-red-50/40 dark:bg-red-950/20 border-red-200/70 dark:border-red-900/50'

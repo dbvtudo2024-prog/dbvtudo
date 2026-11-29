@@ -25,6 +25,24 @@ import {
   cleanAndMergeRequirements, fetchRemoteSpecialtyOverrides, applySpecialtyOverrides
 } from '../services/supabaseService';
 import { PROFILE_KEY } from '../constants';
+
+const hexToGlassRgb = (hex?: string, fallback = '79, 70, 229'): string => {
+  if (!hex || typeof hex !== 'string') return fallback;
+  const clean = hex.replace('#', '').trim();
+  if (clean.length === 3) {
+    const r = parseInt(clean[0] + clean[0], 16);
+    const g = parseInt(clean[1] + clean[1], 16);
+    const b = parseInt(clean[2] + clean[2], 16);
+    return Number.isNaN(r) ? fallback : `${r}, ${g}, ${b}`;
+  }
+  if (clean.length === 6) {
+    const r = parseInt(clean.slice(0, 2), 16);
+    const g = parseInt(clean.slice(2, 4), 16);
+    const b = parseInt(clean.slice(4, 6), 16);
+    return Number.isNaN(r) ? fallback : `${r}, ${g}, ${b}`;
+  }
+  return fallback;
+};
 import {
   OFFICIAL_COREL_EMBLEMS,
   downloadEmblemForCorelDraw,
@@ -34,7 +52,7 @@ import {
   getAchievementThemeColor,
   renderCertificateToCanvas
 } from '../services/materialsService';
-import Profile, { calculateAge } from './Profile';
+import Profile, { calculateAge, CompletedSpecialtiesSidebarOverlay, CompletedSidebarState } from './Profile';
 import { MASTERY_RULES } from '../masteryRules';
 import { APP_VERSION, APP_BUILD_DATE, VERSION_HISTORY } from '../versionConfig';
 import { generateSpecialtyPowerPoint, parseAndNormalizeRequirements, isRequirementSubItem, generateDidacticAnswersWithGemini } from '../services/presentationService';
@@ -2401,7 +2419,10 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
   const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(() => {
     return pinSidebar || false;
   });
+  const [completedSidebarState, setCompletedSidebarState] = useState<CompletedSidebarState | null>(null);
   const [hasActiveLiveExamRoom, setHasActiveLiveExamRoom] = useState<boolean>(false);
+  const isCompletedOverlayActive = activeSubView === 'PROFILE' && Boolean(completedSidebarState?.isOpen);
+  const isEffectiveSidebarExpanded = isSidebarOpen || isCompletedOverlayActive;
   const [isLogoWobbling, setIsLogoWobbling] = useState<boolean>(false);
   const [zoomedSpecialty, setZoomedSpecialty] = useState<Especialidade | null>(null);
 
@@ -2451,9 +2472,16 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
   const lastViewedFormCategoryRef = useRef<string | null>(null);
   const lastViewedFormIdRef = useRef<number | string | null>(null);
 
+  // Limpa estado da barra lateral de Especialidades Concluídas ao sair do Perfil
+  useEffect(() => {
+    if (activeSubView !== 'PROFILE') {
+      setCompletedSidebarState(null);
+    }
+  }, [activeSubView]);
+
   // Fecha o menu lateral do PC ao clicar fora da área do menu (apenas se não estiver fixado e não estiver com sala de prova ao vivo aberta)
   useEffect(() => {
-    if (!isSidebarOpen || pinSidebar || (activeSubView === 'LIVE_EXAM' && hasActiveLiveExamRoom)) return;
+    if (!isSidebarOpen || pinSidebar || (activeSubView === 'LIVE_EXAM' && hasActiveLiveExamRoom) || isCompletedOverlayActive) return;
     const handleClickOutside = (event: MouseEvent | TouchEvent) => {
       if (sidebarRef.current && !sidebarRef.current.contains(event.target as Node)) {
         setIsSidebarOpen(false);
@@ -2465,7 +2493,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
       document.removeEventListener('mousedown', handleClickOutside);
       document.removeEventListener('touchstart', handleClickOutside);
     };
-  }, [isSidebarOpen, pinSidebar, activeSubView, hasActiveLiveExamRoom]);
+  }, [isSidebarOpen, pinSidebar, activeSubView, hasActiveLiveExamRoom, isCompletedOverlayActive]);
   const [lastRead, setLastRead] = useState<{ book: BibleBook, chapter: number } | null>(() => {
     const saved = localStorage.getItem('dbv_tudo_bible_last_read');
     return saved ? JSON.parse(saved) : null;
@@ -4072,7 +4100,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
           <p className="text-xs font-bold text-slate-400">Carregando classes...</p>
         </div>
       ) : classes.length === 0 ? (
-        <div className="bg-white dark:bg-slate-800 rounded-[28px] p-8 text-center border border-slate-100 dark:border-slate-700 shadow-sm space-y-3">
+        <div className="glassy-surface-card bg-white dark:bg-slate-800 rounded-[28px] p-8 text-center border border-slate-100 dark:border-slate-700 shadow-sm space-y-3">
           <Layers size={36} className="mx-auto text-slate-300 dark:text-slate-600" />
           <p className="text-sm font-bold text-slate-700 dark:text-slate-300">
             Nenhuma classe encontrada no momento.
@@ -4083,7 +4111,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
               setIsLoading(true);
               fetchClasses(club).then(setClasses).finally(() => setIsLoading(false));
             }}
-            className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-black uppercase tracking-wider active:scale-95 transition-all shadow-sm inline-flex items-center gap-1.5"
+            className="glassy-gradient-card glass-tint-indigo overflow-hidden px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-black uppercase tracking-wider active:scale-95 transition-all shadow-sm inline-flex items-center gap-1.5"
           >
             <RefreshCw size={13} />
             <span>Recarregar Classes do Banco</span>
@@ -4096,7 +4124,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
               key={cls.id} 
               id={`class-card-${cls.id}`}
               onClick={() => handleClassClick(cls)}
-              className="w-full bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-[28px] p-5 flex items-center space-x-5 shadow-sm active:scale-[0.98] transition-all group"
+              className="glassy-surface-card w-full bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-[28px] p-5 flex items-center space-x-5 shadow-sm active:scale-[0.98] transition-all group"
             >
               <div className="w-14 h-14 flex items-center justify-center flex-shrink-0 group-hover:scale-110 transition-transform duration-500">
                 {cls.imagem ? (
@@ -4230,7 +4258,15 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
       <div className="animate-slide-in space-y-4 pt-1 pb-28">
         <div id="class-details-content" className="space-y-6">
           {/* Header da Classe Compacto */}
-          <div id="class-header" className="relative overflow-hidden rounded-[28px] sm:rounded-[36px] p-5 sm:p-6 shadow-xl" style={{ backgroundColor: classColor }}>
+          <div
+            id="class-header"
+            className="glassy-gradient-card relative overflow-hidden rounded-[28px] sm:rounded-[36px] p-5 sm:p-6 shadow-xl"
+            style={{
+              backgroundColor: classColor,
+              '--glass-rgb': hexToGlassRgb(classColor),
+              '--glass-ink-rgb': hexToGlassRgb(classColor),
+            } as React.CSSProperties}
+          >
             <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full -mr-16 -mt-16 blur-2xl"></div>
             <div className="absolute bottom-0 left-0 w-24 h-24 bg-black/10 rounded-full -ml-12 -mb-12 blur-xl"></div>
 
@@ -4264,7 +4300,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                 {classRequirements.map((req, idx) => {
                   const [title, ...rest] = req.split(':');
                   return (
-                    <div key={idx} className="class-requirement-card bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-[24px] p-5 shadow-sm flex items-start space-x-4 group transition-colors">
+                    <div key={idx} className="glassy-surface-card class-requirement-card bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-[24px] p-5 shadow-sm flex items-start space-x-4 group transition-colors">
                       <div className="w-1.5 h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 mt-2.5 flex-shrink-0"></div>
                       <div className="flex-grow">
                         <p className="text-[11px] font-black text-slate-400 dark:text-slate-400 uppercase tracking-wider mb-1">
@@ -4285,7 +4321,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
         <button 
           onClick={generateClassPDF}
           disabled={isGeneratingPDF}
-          className="w-full py-4 bg-slate-800 dark:bg-slate-700 text-white rounded-[24px] font-black uppercase tracking-widest text-xs shadow-lg active:scale-95 transition-all flex items-center justify-center space-x-2"
+          className="glassy-gradient-card glass-tint-slate overflow-hidden w-full py-4 bg-slate-800 dark:bg-slate-700 text-white rounded-[24px] font-black uppercase tracking-widest text-xs shadow-lg active:scale-95 transition-all flex items-center justify-center space-x-2"
         >
           <Download size={18} />
           <span>{isGeneratingPDF ? 'Gerando...' : 'Gerar PDF da Classe'}</span>
@@ -4310,7 +4346,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
               setSelectedCategory({ id: -100, nome: 'Favoritas', imagem: '', cor: '#ef4444', sigla: 'FAV' } as Category);
               setActiveSubView('SPECIALTIES_LIST');
             }}
-            className="w-full bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-[20px] p-5 flex items-center relative shadow-sm active:scale-[0.98] transition-all overflow-hidden group mb-6"
+            className="glassy-surface-card w-full bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-[20px] p-5 flex items-center relative shadow-sm active:scale-[0.98] transition-all overflow-hidden group mb-6"
           >
             <div className="absolute left-0 top-0 bottom-0 w-1.5 bg-red-500"></div>
             <div className="flex items-center flex-grow">
@@ -4328,7 +4364,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
           <p className="text-[10px] font-black text-slate-300 dark:text-slate-500 uppercase tracking-[0.2em] ml-2 mb-2">Mestrados e Áreas</p>
 
           {categories.length === 0 ? (
-            <div className="bg-white dark:bg-slate-800 rounded-[28px] p-8 text-center border border-slate-100 dark:border-slate-700 shadow-sm space-y-3">
+            <div className="glassy-surface-card bg-white dark:bg-slate-800 rounded-[28px] p-8 text-center border border-slate-100 dark:border-slate-700 shadow-sm space-y-3">
               <Folder size={36} className="mx-auto text-slate-300 dark:text-slate-600" />
               <p className="text-sm font-bold text-slate-700 dark:text-slate-300">
                 Nenhuma área de especialidade encontrada.
@@ -4339,7 +4375,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                   setIsLoading(true);
                   fetchCategories(club).then(setCategories).finally(() => setIsLoading(false));
                 }}
-                className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-black uppercase tracking-wider active:scale-95 transition-all shadow-sm inline-flex items-center gap-1.5"
+                className="glassy-gradient-card glass-tint-indigo overflow-hidden px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-black uppercase tracking-wider active:scale-95 transition-all shadow-sm inline-flex items-center gap-1.5"
               >
                 <RefreshCw size={13} />
                 <span>Recarregar Áreas do Banco</span>
@@ -4353,7 +4389,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                   setSelectedCategory(cat);
                   setActiveSubView('SPECIALTIES_LIST');
                 }}
-                className="w-full bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-[20px] p-5 flex items-center relative shadow-sm active:scale-[0.98] transition-all overflow-hidden group"
+                className="glassy-surface-card w-full bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-[20px] p-5 flex items-center relative shadow-sm active:scale-[0.98] transition-all overflow-hidden group"
               >
                 <div 
                   className="absolute left-0 top-0 bottom-0 w-1.5" 
@@ -4391,7 +4427,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                 } as Category);
                 setActiveSubView('SPECIALTIES_LIST');
               }}
-              className="w-full bg-white dark:bg-slate-800 border border-amber-200/80 dark:border-amber-900/50 rounded-[20px] p-5 flex items-center relative shadow-sm active:scale-[0.98] transition-all overflow-hidden group mt-4 hover:border-amber-400"
+              className="glassy-surface-card w-full bg-white dark:bg-slate-800 border border-amber-200/80 dark:border-amber-900/50 rounded-[20px] p-5 flex items-center relative shadow-sm active:scale-[0.98] transition-all overflow-hidden group mt-4 hover:border-amber-400"
             >
               <div className="absolute left-0 top-0 bottom-0 w-1.5 bg-amber-500"></div>
               <div className="flex items-center flex-grow">
@@ -4463,7 +4499,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
             <p className="text-xs font-bold text-slate-400">Carregando especialidades...</p>
           </div>
         ) : specialties.length === 0 ? (
-          <div className="bg-white dark:bg-slate-800 rounded-[28px] p-8 text-center border border-slate-100 dark:border-slate-700 shadow-sm space-y-3">
+          <div className="glassy-surface-card bg-white dark:bg-slate-800 rounded-[28px] p-8 text-center border border-slate-100 dark:border-slate-700 shadow-sm space-y-3">
             <Award size={36} className="mx-auto text-slate-300 dark:text-slate-600" />
             <p className="text-sm font-bold text-slate-700 dark:text-slate-300">
               Nenhuma especialidade carregada nesta categoria.
@@ -4486,7 +4522,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                   }
                 }
               }}
-              className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-black uppercase tracking-wider active:scale-95 transition-all shadow-sm inline-flex items-center gap-1.5"
+              className="glassy-gradient-card glass-tint-indigo overflow-hidden px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-black uppercase tracking-wider active:scale-95 transition-all shadow-sm inline-flex items-center gap-1.5"
             >
               <RefreshCw size={13} />
               <span>Recarregar Especialidades</span>
@@ -4515,7 +4551,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                   <div 
                     key={esp.id} 
                     id={`specialty-card-${esp.id}`}
-                    className="w-full bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-[24px] p-4 flex items-center space-x-4 shadow-sm group relative"
+                    className="glassy-surface-card w-full bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-[24px] p-4 flex items-center space-x-4 shadow-sm group relative"
                   >
                     <button 
                       onClick={() => {
@@ -6429,12 +6465,13 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
   };
   const renderCultureMenu = () => {
     const cultureItems = [
-      { label: 'Ideais e Hino', subtitle: 'Voto, Lei e Música', icon: Music, gradient: 'from-[#0052D4] via-[#4364F7] to-[#6FB1FC]', action: () => setActiveSubView('IDEALS_ANTHEM') },
+      { label: 'Ideais e Hino', subtitle: 'Voto, Lei e Música', icon: Music, gradient: 'from-[#0052D4] via-[#4364F7] to-[#6FB1FC]', glassTint: 'glass-tint-blue', action: () => setActiveSubView('IDEALS_ANTHEM') },
       { 
         label: 'História', 
         subtitle: 'Origem e Pioneiros', 
         icon: Globe, 
-        gradient: 'from-[#fd7e14] via-[#f59e0b] to-[#fbbf24]', 
+        gradient: 'from-[#fd7e14] via-[#f59e0b] to-[#fbbf24]',
+        glassTint: 'glass-tint-amber',
         action: () => {
           if (club === ClubType.ADVENTURER) {
             setSelectedHistory('historia_mundial');
@@ -6444,8 +6481,8 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
           }
         }
       },
-      { label: 'Uniformes', subtitle: 'Oficial e de Atividades', icon: Shirt, gradient: 'from-[#059669] via-[#10b981] to-[#34d399]', action: () => { setActiveAccordions([]); setActiveSubView('UNIFORMS'); } },
-      { label: 'Emblemas', subtitle: 'Insígnias e Significados', icon: Shield, gradient: 'from-[#6a11cb] via-[#7F00FF] to-[#9d4edd]', action: () => { setActiveAccordions([]); setActiveSubView('EMBLEMS'); } }
+      { label: 'Uniformes', subtitle: 'Oficial e de Atividades', icon: Shirt, gradient: 'from-[#059669] via-[#10b981] to-[#34d399]', glassTint: 'glass-tint-emerald', action: () => { setActiveAccordions([]); setActiveSubView('UNIFORMS'); } },
+      { label: 'Emblemas', subtitle: 'Insígnias e Significados', icon: Shield, gradient: 'from-[#6a11cb] via-[#7F00FF] to-[#9d4edd]', glassTint: 'glass-tint-purple', action: () => { setActiveAccordions([]); setActiveSubView('EMBLEMS'); } }
     ];
 
     return (
@@ -6456,7 +6493,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
             <button 
               key={i}
               onClick={item.action}
-              className={`w-full relative overflow-hidden bg-gradient-to-br ${item.gradient} rounded-[28px] p-5 flex flex-col justify-between text-left text-white shadow-md hover:shadow-2xl hover:-translate-y-0.5 active:scale-[0.98] transition-all group min-h-[125px] border border-white/20`}
+              className={`glassy-gradient-card ${item.glassTint} w-full relative overflow-hidden bg-gradient-to-br ${item.gradient} rounded-[28px] p-5 flex flex-col justify-between text-left text-white shadow-md hover:shadow-2xl hover:-translate-y-0.5 active:scale-[0.98] transition-all group min-h-[125px] border border-white/20`}
             >
               <div className="absolute -bottom-3 -right-3 text-white/15 pointer-events-none group-hover:scale-110 group-hover:rotate-6 transition-transform duration-300">
                 <IconComp className="w-28 h-28 stroke-[1.4]" />
@@ -6480,7 +6517,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
       <div className="grid grid-cols-1 gap-4">
         <button 
           onClick={() => setActiveSubView('IDEALS')}
-          className="w-full bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-[32px] p-8 flex flex-col items-center justify-center space-y-4 shadow-sm active:scale-[0.98] transition-all group"
+          className="glassy-surface-card w-full bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-[32px] p-8 flex flex-col items-center justify-center space-y-4 shadow-sm active:scale-[0.98] transition-all group"
         >
           <div className="w-20 h-20 bg-blue-50 dark:bg-blue-950/50 rounded-3xl flex items-center justify-center text-blue-600 dark:text-blue-400 group-hover:scale-110 transition-transform">
             <Sparkles size={40} />
@@ -6493,7 +6530,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
 
         <button 
           onClick={() => setActiveSubView('ANTHEM')}
-          className="w-full bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-[32px] p-8 flex flex-col items-center justify-center space-y-4 shadow-sm active:scale-[0.98] transition-all group"
+          className="glassy-surface-card w-full bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-[32px] p-8 flex flex-col items-center justify-center space-y-4 shadow-sm active:scale-[0.98] transition-all group"
         >
           <div className="w-20 h-20 bg-emerald-50 dark:bg-emerald-950/50 rounded-3xl flex items-center justify-center text-emerald-600 dark:text-emerald-400 group-hover:scale-110 transition-transform">
             <Music size={40} />
@@ -6512,7 +6549,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
 
     return (
       <div className="animate-slide-in space-y-6 pt-4 pb-28">
-        <div className="bg-white dark:bg-slate-800 rounded-[40px] p-8 shadow-sm border border-slate-100 dark:border-slate-700">
+        <div className="glassy-surface-card bg-white dark:bg-slate-800 rounded-[40px] p-8 shadow-sm border border-slate-100 dark:border-slate-700">
           
           {hasSeparateIdeals ? (
             <div className="space-y-8">
@@ -6559,7 +6596,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
 
     return (
       <div className="animate-slide-in space-y-6 pt-4 pb-28">
-        <div className="bg-white dark:bg-slate-800 rounded-[40px] p-8 shadow-sm border border-slate-100 dark:border-slate-700 text-center">
+        <div className="glassy-surface-card bg-white dark:bg-slate-800 rounded-[40px] p-8 shadow-sm border border-slate-100 dark:border-slate-700 text-center">
           
           {culturaData?.hino_letra ? (
             <div className="text-left mb-8">
@@ -6624,7 +6661,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
     return (
       <div className="animate-slide-in space-y-4 pt-4 pb-28">
         {availableHistories.length === 0 ? (
-          <div className="bg-white dark:bg-slate-800 rounded-[32px] p-12 text-center border border-slate-100 dark:border-slate-700 shadow-sm">
+          <div className="glassy-surface-card bg-white dark:bg-slate-800 rounded-[32px] p-12 text-center border border-slate-100 dark:border-slate-700 shadow-sm">
             <div className="w-20 h-20 bg-slate-50 dark:bg-slate-900 rounded-full flex items-center justify-center mx-auto mb-4 text-slate-300 dark:text-slate-600">
               <Globe size={40} />
             </div>
@@ -6638,7 +6675,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                 setSelectedHistory(item.id);
                 setActiveSubView('HISTORY_DETAIL');
               }}
-              className="w-full bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-[24px] p-5 flex items-center justify-between shadow-sm active:scale-[0.98] transition-all group"
+              className="glassy-surface-card w-full bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-[24px] p-5 flex items-center justify-between shadow-sm active:scale-[0.98] transition-all group"
             >
               <div className="flex items-center space-x-4">
                 <div className="w-12 h-12 bg-slate-50 dark:bg-slate-900 rounded-xl flex items-center justify-center overflow-hidden border border-slate-100 dark:border-slate-700 shadow-inner shrink-0">
@@ -7137,7 +7174,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
           </h3>
 
           {currentData.length === 0 ? (
-            <div className="bg-white dark:bg-slate-800 rounded-[32px] p-8 text-center border border-slate-100 dark:border-slate-700 shadow-sm space-y-3">
+            <div className="glassy-surface-card bg-white dark:bg-slate-800 rounded-[32px] p-8 text-center border border-slate-100 dark:border-slate-700 shadow-sm space-y-3">
               <Book size={36} className="mx-auto text-slate-300 dark:text-slate-600" />
               <p className="text-slate-600 dark:text-slate-300 font-bold text-sm">
                 Nenhum livro ou manual carregado nesta seção.
@@ -7168,7 +7205,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                     }).finally(() => setIsLoading(false));
                   }
                 }}
-                className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-black uppercase tracking-wider active:scale-95 transition-all shadow-sm inline-flex items-center gap-1.5"
+                className="glassy-gradient-card glass-tint-indigo overflow-hidden px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-black uppercase tracking-wider active:scale-95 transition-all shadow-sm inline-flex items-center gap-1.5"
               >
                 <RefreshCw size={13} />
                 <span>Recarregar do Banco de Dados</span>
@@ -7190,7 +7227,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                       setActiveSubView('PDF_VIEWER');
                     }
                   }}
-                  className="w-full bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-[28px] p-4 flex items-center space-x-4 shadow-sm active:scale-[0.98] transition-all group relative overflow-hidden"
+                  className="glassy-surface-card w-full bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-[28px] p-4 flex items-center space-x-4 shadow-sm active:scale-[0.98] transition-all group relative overflow-hidden"
                 >
                   {selectedLibraryCategory === 'CLASSES' && item.ClasseIMG && (
                     <img 
@@ -7235,7 +7272,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                 setSelectedLibraryCategory(item.id as any);
               }
             }}
-            className="w-full bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-[28px] p-5 flex items-center space-x-5 shadow-sm active:scale-[0.98] transition-all group"
+            className="glassy-surface-card w-full bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-[28px] p-5 flex items-center space-x-5 shadow-sm active:scale-[0.98] transition-all group"
           >
             <div className={`w-14 h-14 ${item.color} rounded-2xl flex items-center justify-center text-white shadow-lg group-hover:scale-110 transition-transform`}>
               {item.icon}
@@ -7264,7 +7301,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
             setSelectedLibraryCategory(item.id as any);
             setActiveSubView('LIBRARY');
           }}
-          className="w-full bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-[28px] p-5 flex items-center space-x-5 shadow-sm active:scale-[0.98] transition-all group"
+          className="glassy-surface-card w-full bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-[28px] p-5 flex items-center space-x-5 shadow-sm active:scale-[0.98] transition-all group"
         >
           <div className={`w-14 h-14 ${item.color} rounded-2xl flex items-center justify-center text-white shadow-lg group-hover:scale-110 transition-transform`}>
             {item.icon}
@@ -7312,9 +7349,9 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
   const renderMaterialsMenu = () => {
     const materialsItems = [
       ...(club === ClubType.PATHFINDER
-        ? [{ id: 'CAMPING', label: 'Camping', subtitle: 'Atividades e Nós', icon: MapPin, gradient: 'from-[#f12711] via-[#f5576c] to-[#f0932b]' }]
+        ? [{ id: 'CAMPING', label: 'Camping', subtitle: 'Atividades e Nós', icon: MapPin, gradient: 'from-[#f12711] via-[#f5576c] to-[#f0932b]', glassTint: 'glass-tint-orange' }]
         : []),
-      { id: 'FORMULARIOS', label: 'Formulários', subtitle: 'Fichas e Documentos', icon: FileText, gradient: 'from-[#e11d48] via-[#f43f5e] to-[#fb7185]' }
+      { id: 'FORMULARIOS', label: 'Formulários', subtitle: 'Fichas e Documentos', icon: FileText, gradient: 'from-[#e11d48] via-[#f43f5e] to-[#fb7185]', glassTint: 'glass-tint-rose' }
     ];
 
     return (
@@ -7325,7 +7362,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
             <button 
               key={item.id}
               onClick={() => setActiveSubView(item.id as any)}
-              className={`w-full relative overflow-hidden bg-gradient-to-br ${item.gradient} rounded-[28px] p-5 flex flex-col justify-between text-left text-white shadow-md hover:shadow-2xl hover:-translate-y-0.5 active:scale-[0.98] transition-all group min-h-[125px] border border-white/20`}
+              className={`glassy-gradient-card ${item.glassTint} w-full relative overflow-hidden bg-gradient-to-br ${item.gradient} rounded-[28px] p-5 flex flex-col justify-between text-left text-white shadow-md hover:shadow-2xl hover:-translate-y-0.5 active:scale-[0.98] transition-all group min-h-[125px] border border-white/20`}
             >
               <div className="absolute -bottom-3 -right-3 text-white/15 pointer-events-none group-hover:scale-110 group-hover:rotate-6 transition-transform duration-300">
                 <IconComp className="w-28 h-28 stroke-[1.4]" />
@@ -7349,7 +7386,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
       <h3 className="text-xl font-black text-slate-800 dark:text-white uppercase tracking-tight mb-4">Camping</h3>
 
       {campingDBV.length === 0 ? (
-        <div className="bg-white dark:bg-slate-800 rounded-[32px] p-12 text-center border border-slate-100 dark:border-slate-700 shadow-sm">
+        <div className="glassy-surface-card bg-white dark:bg-slate-800 rounded-[32px] p-12 text-center border border-slate-100 dark:border-slate-700 shadow-sm">
           <p className="text-slate-400 font-bold text-sm uppercase tracking-widest">Nenhum material de camping disponível.</p>
         </div>
       ) : (
@@ -7368,7 +7405,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                   setActiveSubView('PDF_VIEWER');
                 }
               }}
-              className="w-full bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-[28px] p-4 flex items-center space-x-4 shadow-sm active:scale-[0.98] transition-all group"
+              className="glassy-surface-card w-full bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-[28px] p-4 flex items-center space-x-4 shadow-sm active:scale-[0.98] transition-all group"
             >
               <div className="w-20 h-20 bg-slate-50 dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-700 flex items-center justify-center overflow-hidden flex-shrink-0 shadow-inner">
                 {item.Capa ? (
@@ -9032,7 +9069,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
     return (
       <div className="animate-slide-in space-y-5 pt-2 pb-28">
         {/* Banner Oficial do Programa Desbrava+ (DSA) */}
-        <div className="bg-gradient-to-br from-[#831843] via-[#a21caf] to-[#6b21a8] rounded-[28px] p-5 sm:p-6 text-white shadow-lg border border-white/15 relative overflow-hidden">
+        <div className="glassy-gradient-card glass-tint-fuchsia bg-gradient-to-br from-[#831843] via-[#a21caf] to-[#6b21a8] rounded-[28px] p-5 sm:p-6 text-white shadow-lg border border-white/15 relative overflow-hidden">
           <div className="absolute -right-6 -bottom-6 text-white/10 pointer-events-none">
             <Sparkles size={130} />
           </div>
@@ -9089,11 +9126,11 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                   onClick={() => setDesbravaPlusCategoryFilter(badge)}
                   className={`px-3.5 py-2 rounded-xl text-[10px] sm:text-xs font-black uppercase tracking-wider shrink-0 transition-all cursor-pointer border ${
                     desbravaPlusCategoryFilter === badge
-                      ? 'bg-fuchsia-700 text-white border-fuchsia-700 shadow-xs'
-                      : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-fuchsia-400'
+                      ? 'glassy-gradient-card glass-tint-fuchsia overflow-hidden bg-fuchsia-700 text-white border-fuchsia-700 shadow-xs'
+                      : 'glassy-pill-chip bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-fuchsia-400'
                   }`}
                 >
-                  {badge === 'TODOS' ? `Todos (${mergedMaterials.length})` : badge}
+                  <span>{badge === 'TODOS' ? `Todos (${mergedMaterials.length})` : badge}</span>
                 </button>
               ))}
             </div>
@@ -9123,7 +9160,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                       setActiveSubView('DESBRAVA_PLUS_DETAILS');
                     }
                   }}
-                  className="w-full bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 rounded-[28px] flex flex-col justify-between p-5 relative shadow-xs hover:shadow-md active:scale-[0.99] transition-all overflow-hidden group text-left cursor-pointer"
+                  className="glassy-surface-card w-full bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 rounded-[28px] flex flex-col justify-between p-5 relative shadow-xs hover:shadow-md active:scale-[0.99] transition-all overflow-hidden group text-left cursor-pointer"
                 >
                   <div className="flex items-start space-x-4">
                     <div
@@ -9176,7 +9213,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
 
               return (
                 <>
-                  <div className="bg-white dark:bg-slate-800 rounded-2xl p-4 sm:p-5 border border-slate-200/80 dark:border-slate-700 shadow-xs space-y-2.5">
+                  <div className="glassy-surface-card bg-white dark:bg-slate-800 rounded-2xl p-4 sm:p-5 border border-slate-200/80 dark:border-slate-700 shadow-xs space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
                       <div>
                         <span className="text-[10px] font-black uppercase tracking-widest text-fuchsia-600 dark:text-fuchsia-400 block">
@@ -9212,8 +9249,8 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                           onClick={() => toggleDesbravaPlusCheckItem(req.id)}
                           className={`w-full text-left p-4 rounded-2xl border transition-all flex items-start gap-3.5 cursor-pointer ${
                             isDone
-                              ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-300 dark:border-emerald-700/70'
-                              : 'bg-white dark:bg-slate-800 border-slate-200/80 dark:border-slate-700 hover:border-fuchsia-300'
+                              ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-300 dark:border-emerald-700/70 backdrop-blur-md'
+                              : 'glassy-surface-card bg-white dark:bg-slate-800 border-slate-200/80 dark:border-slate-700 hover:border-fuchsia-300'
                           }`}
                         >
                           <div
@@ -9255,7 +9292,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
         )}
 
         {/* Rodapé de Créditos e Fontes Oficiais do Programa Desbrava+ */}
-        <div className="bg-white dark:bg-slate-800 rounded-[24px] p-4 sm:p-5 border border-slate-200/80 dark:border-slate-700 shadow-xs">
+        <div className="glassy-surface-card bg-white dark:bg-slate-800 rounded-[24px] p-4 sm:p-5 border border-slate-200/80 dark:border-slate-700 shadow-xs">
           <div className="flex items-start gap-3">
             <div className="w-9 h-9 rounded-xl bg-fuchsia-50 dark:bg-fuchsia-950/60 border border-fuchsia-200/60 dark:border-fuchsia-800/50 flex items-center justify-center text-fuchsia-600 dark:text-fuchsia-400 shrink-0">
               <BookOpen size={18} />
@@ -9502,7 +9539,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
     return (
       <div className="animate-slide-in space-y-4 pt-1 pb-10">
         {/* Header Bíblia Sagrada */}
-        <div className="bg-[#0f172a] rounded-[28px] sm:rounded-[36px] p-5 sm:p-6 shadow-xl relative overflow-hidden text-center">
+        <div className="glassy-gradient-card glass-tint-slate bg-[#0f172a] rounded-[28px] sm:rounded-[36px] p-5 sm:p-6 shadow-xl relative overflow-hidden text-center">
           <div className="absolute top-0 left-0 w-full h-full opacity-10 pointer-events-none">
             <div className="absolute top-[-20%] right-[-10%] w-64 h-64 bg-indigo-500 rounded-full blur-3xl"></div>
             <div className="absolute bottom-[-20%] left-[-10%] w-64 h-64 bg-blue-500 rounded-full blur-3xl"></div>
@@ -9513,7 +9550,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
             <p className="text-indigo-300 text-[10px] font-black uppercase tracking-[0.2em] mb-3">Versão Almeida Revista e Corrigida</p>
             <button
               onClick={() => setActiveSubView('BIBLE_BOOKS')}
-              className="mb-4 px-5 py-2.5 bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-500 hover:from-blue-500 hover:to-indigo-500 text-white rounded-full text-xs font-black uppercase tracking-wider shadow-lg hover:shadow-xl active:scale-95 transition-all inline-flex items-center gap-2 border border-white/20"
+              className="glassy-gradient-card glass-tint-blue overflow-hidden mb-4 px-5 py-2.5 bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-500 hover:from-blue-500 hover:to-indigo-500 text-white rounded-full text-xs font-black uppercase tracking-wider shadow-lg hover:shadow-xl active:scale-95 transition-all inline-flex items-center gap-2 border border-white/20"
             >
               <BookOpen size={16} />
               <span>Ler a Bíblia Completa (66 Livros)</span>
@@ -9530,7 +9567,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                 setActiveSubView('BIBLE_VERSES');
               }
             }}
-            className="bg-white dark:bg-slate-800 rounded-[24px] sm:rounded-[28px] p-5 sm:p-6 text-left shadow-inner relative z-10 border border-white/10 dark:border-slate-700 cursor-pointer hover:border-amber-400/50 transition-all group"
+            className="glassy-surface-card bg-white dark:bg-slate-800 rounded-[24px] sm:rounded-[28px] p-5 sm:p-6 text-left shadow-inner relative z-10 border border-white/10 dark:border-slate-700 cursor-pointer hover:border-amber-400/50 transition-all group"
             title="Clique para ler este capítulo na Bíblia"
           >
             <div className="flex justify-between items-start mb-3">
@@ -9540,7 +9577,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
               </h4>
               <button 
                 onClick={(e) => { e.stopPropagation(); handleShareVerse(); }}
-                className="w-8 h-8 bg-slate-50 dark:bg-slate-700 rounded-full flex items-center justify-center text-slate-400 dark:text-slate-300 active:scale-90 transition-all"
+                className="glassy-pill-chip w-8 h-8 bg-slate-50 dark:bg-slate-700 rounded-full flex items-center justify-center text-slate-400 dark:text-slate-300 active:scale-90 transition-all"
               >
                 <Share2 size={14} />
               </button>
@@ -9571,7 +9608,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
               <button 
                 key={i} 
                 onClick={item.action} 
-                className={`w-full aspect-square sm:aspect-auto sm:h-28 max-w-[130px] sm:max-w-[140px] mx-auto bg-white dark:bg-slate-800 border-2 ${item.border} rounded-[24px] sm:rounded-[28px] flex flex-col items-center justify-center space-y-2 sm:space-y-2.5 p-3 shadow-sm hover:shadow-md active:scale-95 transition-all group`}
+                className={`glassy-surface-card w-full aspect-square sm:aspect-auto sm:h-28 max-w-[130px] sm:max-w-[140px] mx-auto bg-white dark:bg-slate-800 border-2 ${item.border} rounded-[24px] sm:rounded-[28px] flex flex-col items-center justify-center space-y-2 sm:space-y-2.5 p-3 shadow-sm hover:shadow-md active:scale-95 transition-all group`}
               >
                 <div className={`${item.color} group-hover:scale-110 transition-transform flex items-center justify-center`}>
                   {item.icon}
@@ -9597,7 +9634,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                 setSelectedBibleChapter(lastRead.chapter);
                 setActiveSubView('BIBLE_VERSES');
               }}
-              className="w-full bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-[32px] p-6 flex items-center justify-between shadow-sm active:scale-[0.98] transition-all group relative overflow-hidden"
+              className="glassy-surface-card w-full bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-[32px] p-6 flex items-center justify-between shadow-sm active:scale-[0.98] transition-all group relative overflow-hidden"
             >
               <div className="absolute left-0 top-0 bottom-0 w-2 bg-amber-500"></div>
               <div className="flex items-center space-x-5">
@@ -9616,7 +9653,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
               </div>
             </button>
           ) : (
-            <div className="bg-slate-50 dark:bg-slate-800/60 rounded-[32px] border border-dashed border-slate-200 dark:border-slate-700 p-10 flex flex-col items-center justify-center text-center">
+            <div className="glassy-surface-card bg-slate-50 dark:bg-slate-800/60 rounded-[32px] border border-dashed border-slate-200 dark:border-slate-700 p-10 flex flex-col items-center justify-center text-center">
               <div className="w-16 h-16 bg-white dark:bg-slate-700 rounded-full flex items-center justify-center text-slate-200 dark:text-slate-500 mb-4 shadow-sm">
                 <BookOpen size={32} />
               </div>
@@ -9645,7 +9682,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
     return (
       <div className="animate-slide-in space-y-6 pt-2 pb-28">
         {/* Header Bíblia Sagrada Compacto Fixo no Topo */}
-        <div className="sticky top-0 z-30 bg-[#1e40af] rounded-[32px] p-5 shadow-lg text-white relative overflow-hidden">
+        <div className="sticky top-0 z-30 glassy-gradient-card glass-tint-blue bg-[#1e40af] rounded-[32px] p-5 shadow-lg text-white relative overflow-hidden">
           <div className="flex items-center justify-between relative z-10">
             <div className="flex items-center space-x-4">
               <button 
@@ -9679,7 +9716,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
               placeholder="Buscar livro..."
               value={bibleSearch}
               onChange={(e) => setBibleSearch(e.target.value)}
-              className="w-full bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-2xl py-3.5 pl-11 pr-4 text-sm font-bold text-slate-700 dark:text-white focus:outline-none shadow-sm placeholder:text-slate-300 dark:placeholder:text-slate-500"
+              className="glassy-surface-card w-full bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-2xl py-3.5 pl-11 pr-4 text-sm font-bold text-slate-700 dark:text-white focus:outline-none shadow-sm placeholder:text-slate-300 dark:placeholder:text-slate-500"
             />
           </div>
 
@@ -9688,8 +9725,8 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
               onClick={() => setSelectedTestament(selectedTestament === 'ANTIGO' ? 'TODOS' : 'ANTIGO')}
               className={`h-12 min-w-[46px] px-3 rounded-2xl text-xs font-black tracking-wider transition-all flex items-center justify-center border active:scale-95 shadow-sm ${
                 selectedTestament === 'ANTIGO' 
-                  ? 'bg-blue-600 border-blue-600 text-white shadow-blue-500/25 ring-2 ring-blue-400/30' 
-                  : 'bg-white dark:bg-slate-800 border-slate-100 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:text-blue-500 dark:hover:text-blue-400'
+                  ? 'glassy-gradient-card glass-tint-blue overflow-hidden bg-blue-600 border-blue-600 text-white shadow-blue-500/25 ring-2 ring-blue-400/30' 
+                  : 'glassy-pill-chip bg-white dark:bg-slate-800 border-slate-100 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:text-blue-500 dark:hover:text-blue-400'
               }`}
               title="Antigo Testamento"
             >
@@ -9699,8 +9736,8 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
               onClick={() => setSelectedTestament(selectedTestament === 'NOVO' ? 'TODOS' : 'NOVO')}
               className={`h-12 min-w-[46px] px-3 rounded-2xl text-xs font-black tracking-wider transition-all flex items-center justify-center border active:scale-95 shadow-sm ${
                 selectedTestament === 'NOVO' 
-                  ? 'bg-blue-600 border-blue-600 text-white shadow-blue-500/25 ring-2 ring-blue-400/30' 
-                  : 'bg-white dark:bg-slate-800 border-slate-100 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:text-blue-500 dark:hover:text-blue-400'
+                  ? 'glassy-gradient-card glass-tint-blue overflow-hidden bg-blue-600 border-blue-600 text-white shadow-blue-500/25 ring-2 ring-blue-400/30' 
+                  : 'glassy-pill-chip bg-white dark:bg-slate-800 border-slate-100 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:text-blue-500 dark:hover:text-blue-400'
               }`}
               title="Novo Testamento"
             >
@@ -9735,7 +9772,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
               <p className="text-xs font-bold text-slate-400">Carregando livros da Bíblia...</p>
             </div>
           ) : filteredBooks.length === 0 ? (
-            <div className="bg-white dark:bg-slate-800 rounded-[28px] p-8 text-center border border-slate-100 dark:border-slate-700 shadow-sm space-y-3">
+            <div className="glassy-surface-card bg-white dark:bg-slate-800 rounded-[28px] p-8 text-center border border-slate-100 dark:border-slate-700 shadow-sm space-y-3">
               <BookOpen size={36} className="mx-auto text-slate-300 dark:text-slate-600" />
               <p className="text-sm font-bold text-slate-700 dark:text-slate-300">
                 Nenhum livro encontrado{bibleSearch ? ` para "${bibleSearch}"` : ''} no filtro atual.
@@ -9746,7 +9783,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                   setBibleSearch('');
                   setSelectedTestament('TODOS');
                 }}
-                className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-black uppercase tracking-wider active:scale-95 transition-all shadow-sm"
+                className="glassy-gradient-card glass-tint-blue overflow-hidden px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-black uppercase tracking-wider active:scale-95 transition-all shadow-sm"
               >
                 Limpar Busca e Mostrar Todos os 66 Livros
               </button>
@@ -9760,7 +9797,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                     setSelectedBibleBook(book);
                     setActiveSubView('BIBLE_CHAPTERS');
                   }}
-                  className="bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-[24px] p-4 flex items-center justify-between shadow-sm active:scale-[0.98] transition-all group relative overflow-hidden"
+                  className="glassy-surface-card bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-[24px] p-4 flex items-center justify-between shadow-sm active:scale-[0.98] transition-all group relative overflow-hidden"
                 >
                   <div className="absolute left-0 top-0 bottom-0 w-1.5 bg-blue-500"></div>
                   <div className="flex items-center space-x-4">
@@ -9790,7 +9827,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
     return (
       <div className="animate-slide-in space-y-6 pt-2 pb-28">
         {/* Header Bíblia Sagrada Compacto Fixo no Topo */}
-        <div className="sticky top-0 z-30 bg-[#1e40af] rounded-[32px] p-5 shadow-lg text-white relative overflow-hidden">
+        <div className="sticky top-0 z-30 glassy-gradient-card glass-tint-blue bg-[#1e40af] rounded-[32px] p-5 shadow-lg text-white relative overflow-hidden">
           <div className="flex items-center justify-between relative z-10">
             <div className="flex items-center space-x-4">
               <button 
@@ -9818,7 +9855,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                 setSelectedBibleChapter(chapter);
                 setActiveSubView('BIBLE_VERSES');
               }}
-              className="h-12 sm:h-13 bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 hover:border-blue-500/50 dark:hover:border-blue-500/50 hover:bg-blue-50/40 dark:hover:bg-slate-700/60 rounded-2xl flex items-center justify-center shadow-xs active:scale-90 transition-all group"
+              className="glassy-surface-card h-12 sm:h-13 bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 hover:border-blue-500/50 dark:hover:border-blue-500/50 hover:bg-blue-50/40 dark:hover:bg-slate-700/60 rounded-2xl flex items-center justify-center shadow-xs active:scale-90 transition-all group"
             >
               <span className="font-black text-slate-700 dark:text-slate-200 group-hover:text-blue-600 dark:group-hover:text-blue-400 text-sm sm:text-base">{chapter}</span>
             </button>
@@ -9834,7 +9871,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
     return (
       <div className="animate-slide-in space-y-6 pt-2 pb-32">
         {/* Header Bíblia Sagrada Compacto Fixo no Topo com Controle de Fonte */}
-        <div className="sticky top-0 z-30 bg-[#1e40af] rounded-[32px] p-4 sm:p-5 shadow-lg text-white relative overflow-hidden">
+        <div className="sticky top-0 z-30 glassy-gradient-card glass-tint-blue bg-[#1e40af] rounded-[32px] p-4 sm:p-5 shadow-lg text-white relative overflow-hidden">
           <div className="flex items-center justify-between relative z-10 gap-2">
             <div className="flex items-center space-x-3 sm:space-x-4 min-w-0 flex-1">
               <button 
@@ -9889,7 +9926,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
               </p>
             </div>
           ) : bibleVerses.length === 0 ? (
-            <div className="bg-white dark:bg-slate-800 rounded-[28px] p-8 text-center border border-slate-100 dark:border-slate-700 shadow-sm space-y-4">
+            <div className="glassy-surface-card bg-white dark:bg-slate-800 rounded-[28px] p-8 text-center border border-slate-100 dark:border-slate-700 shadow-sm space-y-4">
               <div className="w-14 h-14 bg-amber-50 dark:bg-amber-950/40 text-amber-500 rounded-2xl flex items-center justify-center mx-auto shadow-inner">
                 <BookOpen size={28} />
               </div>
@@ -9905,7 +9942,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                 <button
                   type="button"
                   onClick={() => setBibleVersesRetryTrigger(prev => prev + 1)}
-                  className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-2xl text-xs font-black uppercase tracking-wider inline-flex items-center gap-1.5 shadow-sm active:scale-95 transition-all"
+                  className="glassy-gradient-card glass-tint-blue overflow-hidden px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-2xl text-xs font-black uppercase tracking-wider inline-flex items-center gap-1.5 shadow-sm active:scale-95 transition-all"
                 >
                   <RefreshCw size={13} className={isLoading ? 'animate-spin' : ''} />
                   <span>Recarregar Versículos</span>
@@ -9913,7 +9950,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                 <button
                   type="button"
                   onClick={() => setActiveSubView('BIBLE_CHAPTERS')}
-                  className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-2xl text-xs font-black uppercase tracking-wider active:scale-95 transition-all"
+                  className="glassy-pill-chip px-4 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-2xl text-xs font-black uppercase tracking-wider active:scale-95 transition-all"
                 >
                   Voltar aos Capítulos
                 </button>
@@ -9927,7 +9964,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                   <div 
                     key={verse.id} 
                     onClick={() => toggleMarkVerse(verse)}
-                    className={`flex space-x-4 p-4 rounded-[24px] transition-all cursor-pointer border-l-4 ${
+                    className={`glassy-surface-card flex space-x-4 p-4 rounded-[24px] transition-all cursor-pointer border-l-4 ${
                       isMarked 
                         ? 'bg-amber-50/80 dark:bg-amber-950/30 border-amber-400 dark:border-amber-500 shadow-sm' 
                         : 'bg-white dark:bg-slate-800 border-transparent hover:bg-slate-50 dark:hover:bg-slate-700/50'
@@ -9954,7 +9991,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
     return (
       <div className="animate-slide-in space-y-6 pt-2 pb-28">
         {/* Header Bíblia Sagrada Compacto Fixo no Topo */}
-        <div className="sticky top-0 z-30 bg-[#1e40af] rounded-[32px] p-5 shadow-lg text-white relative overflow-hidden">
+        <div className="sticky top-0 z-30 glassy-gradient-card glass-tint-blue bg-[#1e40af] rounded-[32px] p-5 shadow-lg text-white relative overflow-hidden">
           <div className="flex items-center justify-between relative z-10">
             <div className="flex items-center space-x-4">
               <button 
@@ -9976,7 +10013,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
         {/* Lista de Versículos Marcados */}
         <div className={`space-y-4 p-4 rounded-[32px] transition-all ${bibleSettings.darkMode ? 'bg-slate-900 text-white' : ''}`}>
           {markedVerses.length === 0 ? (
-            <div className="bg-white dark:bg-slate-800 rounded-[32px] p-12 text-center border border-slate-100 dark:border-slate-700 shadow-sm">
+            <div className="glassy-surface-card bg-white dark:bg-slate-800 rounded-[32px] p-12 text-center border border-slate-100 dark:border-slate-700 shadow-sm">
               <div className="w-16 h-16 bg-slate-50 dark:bg-slate-700 rounded-full flex items-center justify-center text-slate-300 dark:text-slate-500 mx-auto mb-4">
                 <Heart size={32} />
               </div>
@@ -9987,7 +10024,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
               {markedVerses.map((verse) => (
                 <div 
                   key={verse.id} 
-                  className="bg-amber-50/80 dark:bg-amber-950/30 border-l-4 border-amber-400 dark:border-amber-500 rounded-[24px] p-6 shadow-sm relative group"
+                  className="glassy-surface-card bg-amber-50/80 dark:bg-amber-950/30 border-l-4 border-amber-400 dark:border-amber-500 rounded-[24px] p-6 shadow-sm relative group"
                 >
                   <button 
                     onClick={() => toggleMarkVerse(verse)}
@@ -10019,7 +10056,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
     return (
       <div className="animate-slide-in space-y-6 pt-2 pb-28">
         {/* Header Bíblia Sagrada Compacto Fixo no Topo */}
-        <div className="sticky top-0 z-30 bg-[#1e40af] rounded-[32px] p-5 shadow-lg text-white relative overflow-hidden">
+        <div className="sticky top-0 z-30 glassy-gradient-card glass-tint-blue bg-[#1e40af] rounded-[32px] p-5 shadow-lg text-white relative overflow-hidden">
           <div className="flex items-center justify-between relative z-10">
             <div className="flex items-center space-x-4">
               <button 
@@ -10045,7 +10082,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
             placeholder="Pesquisar termo..." 
             value={dictionarySearch}
             onChange={(e) => setDictionarySearch(e.target.value)}
-            className="w-full bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-[24px] py-4 pl-12 pr-6 text-sm font-bold text-slate-700 dark:text-white placeholder:text-slate-300 dark:placeholder:text-slate-500 shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition-all"
+            className="glassy-surface-card w-full bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-[24px] py-4 pl-12 pr-6 text-sm font-bold text-slate-700 dark:text-white placeholder:text-slate-300 dark:placeholder:text-slate-500 shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition-all"
           />
           <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-300 dark:text-slate-500" size={20} />
         </div>
@@ -10057,7 +10094,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
               <div className="w-8 h-8 border-3 border-slate-100 dark:border-slate-700 border-t-blue-500 rounded-full animate-spin"></div>
             </div>
           ) : bibleDictionary.length === 0 ? (
-            <div className="bg-white dark:bg-slate-800 rounded-[32px] p-12 text-center border border-slate-100 dark:border-slate-700 shadow-sm">
+            <div className="glassy-surface-card bg-white dark:bg-slate-800 rounded-[32px] p-12 text-center border border-slate-100 dark:border-slate-700 shadow-sm">
               <div className="w-16 h-16 bg-slate-50 dark:bg-slate-700 rounded-full flex items-center justify-center text-slate-300 dark:text-slate-500 mx-auto mb-4">
                 <Search size={32} />
               </div>
@@ -10068,12 +10105,12 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
               {bibleDictionary.map((entry) => (
                 <div 
                   key={entry.id} 
-                  className="bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-[28px] p-6 shadow-sm group"
+                  className="glassy-surface-card bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-[28px] p-6 shadow-sm group"
                 >
                   <div className="flex items-center justify-between mb-3">
                     <h4 className="text-blue-600 dark:text-blue-400 font-black text-lg uppercase tracking-tight">{entry.nome}</h4>
                     {entry.categoria && (
-                      <span className="bg-blue-50 dark:bg-blue-950/40 text-blue-500 dark:text-blue-400 text-[9px] font-black px-3 py-1 rounded-full uppercase tracking-widest">
+                      <span className="glassy-pill-chip bg-blue-50 dark:bg-blue-950/40 text-blue-500 dark:text-blue-400 text-[9px] font-black px-3 py-1 rounded-full uppercase tracking-widest">
                         {entry.categoria}
                       </span>
                     )}
@@ -10102,7 +10139,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
     return (
       <div className="animate-slide-in space-y-6 pt-2 pb-28">
         {/* Header Bíblia Sagrada Compacto Fixo no Topo */}
-        <div className="sticky top-0 z-30 bg-[#1e40af] rounded-[32px] p-5 shadow-lg text-white relative overflow-hidden">
+        <div className="sticky top-0 z-30 glassy-gradient-card glass-tint-blue bg-[#1e40af] rounded-[32px] p-5 shadow-lg text-white relative overflow-hidden">
           <div className="flex items-center justify-between relative z-10">
             <div className="flex items-center space-x-4">
               <button 
@@ -10132,7 +10169,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
             <button 
               key={i} 
               onClick={item.action}
-              className="bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-[28px] p-5 flex items-center justify-between shadow-sm active:scale-[0.98] transition-all group"
+              className="glassy-surface-card bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-[28px] p-5 flex items-center justify-between shadow-sm active:scale-[0.98] transition-all group"
             >
               <div className="flex items-center space-x-4">
                 <div className={`w-12 h-12 ${item.bg} rounded-2xl flex items-center justify-center ${item.color}`}>
@@ -10792,7 +10829,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
               placeholder="Pesquisar trunfo por evento ou ano..."
               value={trunfoSearchQuery}
               onChange={(e) => setTrunfoSearchQuery(e.target.value)}
-              className="w-full bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-2xl py-3.5 pl-12 pr-4 text-sm font-bold text-slate-700 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-500/20 shadow-sm"
+              className="glassy-surface-card w-full bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-2xl py-3.5 pl-12 pr-4 text-sm font-bold text-slate-700 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-500/20 shadow-sm"
             />
             <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
             {trunfoSearchQuery && (
@@ -10812,7 +10849,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
             <div className="w-8 h-8 border-3 border-slate-100 dark:border-slate-700 border-t-teal-500 rounded-full animate-spin"></div>
           </div>
         ) : sortedTrunfos.length === 0 ? (
-          <div className="bg-white dark:bg-slate-800 rounded-[32px] p-12 text-center border border-slate-100 dark:border-slate-700 shadow-sm">
+          <div className="glassy-surface-card bg-white dark:bg-slate-800 rounded-[32px] p-12 text-center border border-slate-100 dark:border-slate-700 shadow-sm">
             <Trophy size={48} className="text-slate-200 dark:text-slate-700 mx-auto mb-4" />
             <p className="text-slate-400 font-bold text-sm uppercase tracking-widest">
               {trunfoSearchQuery ? 'Nenhum trunfo encontrado para sua busca.' : 'Nenhum trunfo cadastrado ainda.'}
@@ -10836,7 +10873,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                     setIsTrunfoImageZoomed(false);
                   }
                 }}
-                className="relative bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-[28px] p-3.5 flex flex-col items-center text-center shadow-sm hover:shadow-md active:scale-95 transition-all group cursor-pointer"
+                className="glassy-surface-card relative bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-[28px] p-3.5 flex flex-col items-center text-center shadow-sm hover:shadow-md active:scale-95 transition-all group cursor-pointer"
               >
                 {/* Miniatura com botão de ampliar imagem */}
                 <div className="relative w-24 h-24 sm:w-28 sm:h-28 bg-slate-50 dark:bg-slate-900 rounded-2xl flex items-center justify-center overflow-hidden p-2 mb-3 border border-slate-100 dark:border-slate-800/60 group-hover:scale-105 transition-transform">
@@ -10885,7 +10922,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
         )}
 
         {/* Rodapé de Créditos e Fontes Oficiais dos Trunfos */}
-        <div className="bg-white dark:bg-slate-800 rounded-[24px] p-4 sm:p-5 border border-slate-200/80 dark:border-slate-700 shadow-xs">
+        <div className="glassy-surface-card bg-white dark:bg-slate-800 rounded-[24px] p-4 sm:p-5 border border-slate-200/80 dark:border-slate-700 shadow-xs">
           <div className="flex items-start gap-3">
             <div className="w-9 h-9 rounded-xl bg-teal-50 dark:bg-teal-950/60 border border-teal-200/60 dark:border-teal-800/50 flex items-center justify-center text-teal-600 dark:text-teal-400 shrink-0">
               <BookOpen size={18} />
@@ -11958,12 +11995,12 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
       <div className="animate-slide-in space-y-6 pt-2 pb-28">
         <div className="space-y-4">
           {devocionais.length === 0 ? (
-            <div className="bg-white dark:bg-slate-800 rounded-[32px] p-12 text-center border border-slate-100 dark:border-slate-700 shadow-sm">
+            <div className="glassy-surface-card bg-white dark:bg-slate-800 rounded-[32px] p-12 text-center border border-slate-100 dark:border-slate-700 shadow-sm">
               <p className="text-slate-400 font-bold text-sm">Nenhum devocional agendado.</p>
             </div>
           ) : (
             devocionais.map((dev) => (
-              <div key={dev.id} className="bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-[28px] p-6 shadow-sm relative overflow-hidden">
+              <div key={dev.id} className="glassy-surface-card bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-[28px] p-6 shadow-sm relative overflow-hidden">
                 <div className="absolute left-0 top-0 bottom-0 w-1.5 bg-blue-500"></div>
                 <div className="flex justify-between items-start mb-2">
                   <h5 className="font-black text-slate-800 dark:text-white text-base">{dev.titulo}</h5>
@@ -12026,7 +12063,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
     return (
       <div className="animate-slide-in h-full flex flex-col pt-1 pb-28">
         {/* Cabeçalho Customizado Fixo no Topo */}
-        <div className="sticky top-0 z-30 flex items-center justify-between mb-4 py-2 px-3 bg-[#F8FAFC]/90 dark:bg-slate-900/90 backdrop-blur-md rounded-2xl shadow-sm border border-slate-100 dark:border-slate-800">
+        <div className="sticky top-0 z-30 glassy-surface-card flex items-center justify-between mb-4 py-2 px-3 bg-[#F8FAFC]/90 dark:bg-slate-900/90 backdrop-blur-md rounded-2xl shadow-sm border border-slate-100 dark:border-slate-800">
           <button 
             onClick={() => {
               if (isAdmin && selectedDevocional) {
@@ -12035,7 +12072,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                 setActiveSubView('BIBLE');
               }
             }}
-            className="w-11 h-11 bg-white dark:bg-slate-800 rounded-2xl shadow-sm text-slate-600 dark:text-slate-200 active:scale-90 transition-all border border-slate-100 dark:border-slate-700 flex items-center justify-center hover:bg-slate-50 dark:hover:bg-slate-700"
+            className="glassy-pill-chip w-11 h-11 bg-white dark:bg-slate-800 rounded-2xl shadow-sm text-slate-600 dark:text-slate-200 active:scale-90 transition-all border border-slate-100 dark:border-slate-700 flex items-center justify-center hover:bg-slate-50 dark:hover:bg-slate-700"
             title="Voltar"
             aria-label="Voltar"
           >
@@ -12051,7 +12088,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
         <div className="space-y-6 overflow-y-auto scrollbar-hide px-1 pb-10">
           {/* Devocional do Dia ou Estado Vazio */}
           {currentDev ? (
-            <div className="bg-white dark:bg-slate-800 rounded-[40px] p-8 shadow-sm border border-slate-100 dark:border-slate-700 space-y-6">
+            <div className="glassy-surface-card bg-white dark:bg-slate-800 rounded-[40px] p-8 shadow-sm border border-slate-100 dark:border-slate-700 space-y-6">
               <div className="text-center space-y-2">
                 <h2 className="text-2xl font-black text-slate-800 dark:text-white uppercase tracking-tight">{currentDev.titulo}</h2>
                 <div className="flex items-center justify-center space-x-2">
@@ -12076,7 +12113,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                   href={currentDev.link} 
                   target="_blank" 
                   rel="noopener noreferrer"
-                  className="w-full py-5 bg-blue-600 text-white rounded-[24px] font-black uppercase tracking-widest text-[11px] flex items-center justify-center space-x-3 shadow-xl dark:shadow-none active:scale-[0.98] transition-all group"
+                  className="glassy-gradient-card glass-tint-blue overflow-hidden w-full py-5 bg-blue-600 text-white rounded-[24px] font-black uppercase tracking-widest text-[11px] flex items-center justify-center space-x-3 shadow-xl dark:shadow-none active:scale-[0.98] transition-all group"
                 >
                   <Video size={18} className="group-hover:scale-110 transition-transform" />
                   <span>Assistir Conteúdo em Vídeo</span>
@@ -12084,7 +12121,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
               )}
             </div>
           ) : (
-            <div className="bg-white dark:bg-slate-800 rounded-[40px] p-12 text-center border border-slate-100 dark:border-slate-700 shadow-sm">
+            <div className="glassy-surface-card bg-white dark:bg-slate-800 rounded-[40px] p-12 text-center border border-slate-100 dark:border-slate-700 shadow-sm">
               <div className="w-20 h-20 bg-slate-50 dark:bg-slate-700/50 rounded-full flex items-center justify-center text-slate-300 dark:text-slate-500 mx-auto mb-6">
                 <Heart size={40} className="animate-pulse" />
               </div>
@@ -12105,7 +12142,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                     setSelectedDevocional(dev);
                     scrollToTop();
                   }}
-                  className="bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-[28px] p-5 flex items-center space-x-4 shadow-sm active:scale-[0.98] transition-all group text-left"
+                  className="glassy-surface-card bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-[28px] p-5 flex items-center space-x-4 shadow-sm active:scale-[0.98] transition-all group text-left"
                 >
                   <div className="w-12 h-12 bg-emerald-50 dark:bg-emerald-950/40 rounded-2xl flex items-center justify-center text-emerald-500 group-hover:scale-110 transition-transform">
                     <Heart size={20} />
@@ -12143,7 +12180,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
     return (
       <div className="animate-slide-in space-y-6 pt-2 pb-28">
         {/* Header Bíblia Sagrada Compacto Fixo no Topo */}
-        <div className="sticky top-0 z-30 bg-[#1e40af] rounded-[32px] p-5 shadow-lg text-white relative overflow-hidden">
+        <div className="sticky top-0 z-30 glassy-gradient-card glass-tint-blue bg-[#1e40af] rounded-[32px] p-5 shadow-lg text-white relative overflow-hidden">
           <div className="flex items-center justify-between relative z-10">
             <div className="flex items-center space-x-4">
               <button 
@@ -12164,7 +12201,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
         </div>
 
         {/* Aparência (Modo Escuro + Cores de Realce) */}
-        <div className="bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-[32px] p-6 shadow-sm space-y-4">
+        <div className="glassy-surface-card bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-[32px] p-6 shadow-sm space-y-4">
           <div className="flex items-center justify-between">
             <div>
               <h4 className="font-black text-slate-800 dark:text-white text-sm uppercase tracking-tight">Aparência</h4>
@@ -12271,7 +12308,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
         </div>
 
         {/* Notificações */}
-        <div className="bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-[32px] p-6 shadow-sm space-y-4">
+        <div className="glassy-surface-card bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-[32px] p-6 shadow-sm space-y-4">
           <div className="flex items-center justify-between">
             <div>
               <h4 className="font-black text-slate-800 dark:text-white text-sm uppercase tracking-tight">Notificações</h4>
@@ -12291,7 +12328,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
         </div>
 
         {/* Estilo de Capítulos */}
-        <div className="bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-[32px] p-6 shadow-sm space-y-3">
+        <div className="glassy-surface-card bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-[32px] p-6 shadow-sm space-y-3">
           <h4 className="font-black text-slate-800 dark:text-white text-sm uppercase tracking-tight">Estilo de Capítulos</h4>
           <select 
             value={bibleSettings.chapterStyle}
@@ -12304,11 +12341,11 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
         </div>
 
         {/* Dados */}
-        <div className="bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-[32px] p-6 shadow-sm space-y-3">
+        <div className="glassy-surface-card bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-[32px] p-6 shadow-sm space-y-3">
           <h4 className="font-black text-slate-800 dark:text-white text-sm uppercase tracking-tight">Dados</h4>
           <button 
             onClick={handleClearData}
-            className="px-6 py-3 bg-red-500 text-white rounded-2xl font-black uppercase tracking-widest text-[10px] shadow-lg dark:shadow-none active:scale-95 transition-all"
+            className="glassy-gradient-card glass-tint-red overflow-hidden px-6 py-3 bg-red-500 text-white rounded-2xl font-black uppercase tracking-widest text-[10px] shadow-lg dark:shadow-none active:scale-95 transition-all"
           >
             Limpar Todos os Dados
           </button>
@@ -12316,7 +12353,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
         </div>
 
         {/* Versão da Bíblia */}
-        <div className="bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-[32px] p-6 shadow-sm space-y-3">
+        <div className="glassy-surface-card bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-[32px] p-6 shadow-sm space-y-3">
           <h4 className="font-black text-slate-800 dark:text-white text-sm uppercase tracking-tight">Versão da Bíblia</h4>
           <select 
             value={bibleSettings.bibleVersion}
@@ -12331,7 +12368,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
 
         <button 
           onClick={() => setActiveSubView('BIBLE_MORE')}
-          className="w-full py-4 bg-[#1e40af] text-white rounded-[24px] font-black uppercase tracking-widest text-xs shadow-xl shadow-blue-900/10 active:scale-95 transition-all"
+          className="glassy-gradient-card glass-tint-blue overflow-hidden w-full py-4 bg-[#1e40af] text-white rounded-[24px] font-black uppercase tracking-widest text-xs shadow-xl shadow-blue-900/10 active:scale-95 transition-all"
         >
           Salvar Alterações
         </button>
@@ -12349,7 +12386,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
     return (
       <div className="animate-slide-in space-y-6 pt-2 pb-28">
         {/* Header Bíblia Sagrada Compacto Fixo no Topo */}
-        <div className="sticky top-0 z-30 bg-[#1e40af] rounded-[32px] p-5 shadow-lg text-white relative overflow-hidden">
+        <div className="sticky top-0 z-30 glassy-gradient-card glass-tint-blue bg-[#1e40af] rounded-[32px] p-5 shadow-lg text-white relative overflow-hidden">
           <div className="flex items-center justify-between relative z-10">
             <div className="flex items-center space-x-4">
               <button 
@@ -12370,7 +12407,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
         </div>
 
         {/* Formulário de Nova Anotação */}
-        <div className="bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-[32px] p-6 shadow-sm space-y-4">
+        <div className="glassy-surface-card bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-[32px] p-6 shadow-sm space-y-4">
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
               <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Título</label>
@@ -12407,7 +12444,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
 
           <button 
             onClick={handleSaveNote}
-            className="w-full py-4 bg-[#dc371b] text-white rounded-[20px] font-black uppercase tracking-widest text-xs flex items-center justify-center space-x-2 shadow-lg dark:shadow-none active:scale-95 transition-all"
+            className="glassy-gradient-card glass-tint-red overflow-hidden w-full py-4 bg-[#dc371b] text-white rounded-[20px] font-black uppercase tracking-widest text-xs flex items-center justify-center space-x-2 shadow-lg dark:shadow-none active:scale-95 transition-all"
           >
             <Save size={18} />
             <span>Salvar Anotação</span>
@@ -12421,10 +12458,10 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
             placeholder="Buscar anotações..." 
             value={noteSearch}
             onChange={(e) => setNoteSearch(e.target.value)}
-            className="w-full bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-[24px] py-4 pl-12 pr-24 text-sm font-bold text-slate-700 dark:text-white placeholder:text-slate-300 dark:placeholder:text-slate-500 shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition-all"
+            className="glassy-surface-card w-full bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-[24px] py-4 pl-12 pr-24 text-sm font-bold text-slate-700 dark:text-white placeholder:text-slate-300 dark:placeholder:text-slate-500 shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition-all"
           />
           <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-300 dark:text-slate-500" size={20} />
-          <button className="absolute right-2 top-1/2 -translate-y-1/2 bg-blue-500 text-white px-5 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest active:scale-95 transition-all">
+          <button className="glassy-gradient-card glass-tint-blue overflow-hidden absolute right-2 top-1/2 -translate-y-1/2 bg-blue-500 text-white px-5 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest active:scale-95 transition-all">
             Buscar
           </button>
         </div>
@@ -12432,7 +12469,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
         {/* Lista de Anotações */}
         <div className="space-y-4">
           {filteredNotes.length === 0 ? (
-            <div className="bg-white dark:bg-slate-800 rounded-[32px] p-12 text-center border border-slate-100 dark:border-slate-700 shadow-sm">
+            <div className="glassy-surface-card bg-white dark:bg-slate-800 rounded-[32px] p-12 text-center border border-slate-100 dark:border-slate-700 shadow-sm">
               <div className="w-16 h-16 bg-slate-50 dark:bg-slate-700/50 rounded-full flex items-center justify-center text-slate-300 dark:text-slate-500 mx-auto mb-4">
                 <FileText size={32} />
               </div>
@@ -12442,7 +12479,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
             filteredNotes.map((note) => (
               <div 
                 key={note.id} 
-                className="bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-[28px] p-6 shadow-sm relative overflow-hidden group"
+                className="glassy-surface-card bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-[28px] p-6 shadow-sm relative overflow-hidden group"
               >
                 <div className="absolute left-0 top-0 bottom-0 w-1.5 bg-emerald-500"></div>
                 <div className="flex justify-between items-start mb-3">
@@ -12682,7 +12719,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
             <div className="w-8 h-8 border-3 border-slate-100 dark:border-slate-700 border-t-red-500 rounded-full animate-spin"></div>
           </div>
         ) : categoriesWithVideos.length === 0 ? (
-          <div className="bg-white dark:bg-slate-800 rounded-[32px] p-12 text-center border border-slate-100 dark:border-slate-700 shadow-sm">
+          <div className="glassy-surface-card bg-white dark:bg-slate-800 rounded-[32px] p-12 text-center border border-slate-100 dark:border-slate-700 shadow-sm">
             <Video size={48} className="text-slate-100 dark:text-slate-700 mx-auto mb-4" />
             <p className="text-slate-400 font-bold text-sm uppercase tracking-widest">Nenhum vídeo disponível no momento.</p>
           </div>
@@ -12696,7 +12733,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-all shrink-0 cursor-pointer ${
                   selectedVideoCategoryFilter === 'ALL'
                     ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-xs'
-                    : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                    : 'glassy-pill-chip bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
                 }`}
               >
                 Todos ({clubVideos.length})
@@ -12714,7 +12751,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                     className={`px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-all shrink-0 cursor-pointer ${
                       isActive
                         ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-xs'
-                        : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                        : 'glassy-pill-chip bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
                     }`}
                   >
                     {cat.nome} ({count})
@@ -13414,7 +13451,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
         <button 
           key={i}
           onClick={() => window.open(item.url, '_blank')}
-          className="w-full bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-[28px] p-5 flex items-center space-x-5 shadow-sm active:scale-[0.98] transition-all group"
+          className="glassy-surface-card w-full bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-[28px] p-5 flex items-center space-x-5 shadow-sm active:scale-[0.98] transition-all group"
         >
           <div className={`w-14 h-14 ${item.color} rounded-2xl flex items-center justify-center text-white shadow-lg group-hover:scale-110 transition-transform`}>
             {item.icon}
@@ -13608,6 +13645,8 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
       setActiveSubView('FIELD_TRAINING');
     } else if (activeSubView === 'VERSION_HISTORY') {
       setActiveSubView('MAIN');
+    } else if (activeSubView === 'SETTINGS' || activeSubView === 'PROFILE') {
+      setActiveSubView(preSpecialSubViewRef.current || 'MAIN');
     } else {
       setActiveSubView('MAIN');
     }
@@ -13650,7 +13689,8 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
       description: 'Treine para o Bom de Bíblia, classes regulares/progressivas, especialidades e história do clube.',
       badge: 'Interativo',
       icon: Zap, 
-      gradient: 'from-[#4f46e5] via-[#6366f1] to-[#818cf8]', 
+      gradient: 'from-[#4f46e5] via-[#6366f1] to-[#818cf8]',
+      glassTint: 'glass-tint-indigo',
       view: 'QUIZ', 
       show: true 
     },
@@ -13660,7 +13700,8 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
       description: 'Checklist inteligente de acampamento, escala de cozinha/limpeza, cardápio e ata do cantinho da unidade.',
       badge: 'Unidade',
       icon: Tent, 
-      gradient: 'from-[#0f766e] via-[#0d9488] to-[#14b8a6]', 
+      gradient: 'from-[#0f766e] via-[#0d9488] to-[#14b8a6]',
+      glassTint: 'glass-tint-teal',
       view: 'UNIT_CORNER', 
       show: true 
     },
@@ -13670,7 +13711,8 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
       description: 'Passo a passo de nós e amarras, tradutor de Morse, Semáforo, Libras Brasileira, pistas e primeiros socorros.',
       badge: 'Manual Prático',
       icon: Compass, 
-      gradient: 'from-[#9a3412] via-[#c2410c] to-[#ea580c]', 
+      gradient: 'from-[#9a3412] via-[#c2410c] to-[#ea580c]',
+      glassTint: 'glass-tint-orange',
       view: 'FIELD_MANUAL',
       manualTab: 'NOS_AMARRAS' as const,
       show: true 
@@ -13681,7 +13723,8 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
       description: 'Simulador das 3 partes da voz de comando, metrônomo 116 BPM, posições ilustradas e comandos de apito DSA.',
       badge: 'Padrão DSA',
       icon: Flag, 
-      gradient: 'from-[#1e3a8a] via-[#1d4ed8] to-[#2563eb]', 
+      gradient: 'from-[#1e3a8a] via-[#1d4ed8] to-[#2563eb]',
+      glassTint: 'glass-tint-blue',
       view: 'ORDEM_UNIDA',
       show: true 
     }
@@ -13691,7 +13734,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
     return (
       <div className="w-full max-w-5xl lg:max-w-6xl mx-auto px-2 sm:px-4 space-y-4 animate-slide-in pt-1 pb-24">
         {/* Banner Compacto da Central de Treinamento em Campo */}
-        <div className="bg-gradient-to-br from-[#0f172a] via-[#1e293b] to-[#334155] rounded-[24px] p-4 sm:p-5 text-white shadow-md border border-white/10 relative overflow-hidden">
+        <div className="glassy-gradient-card glass-tint-slate bg-gradient-to-br from-[#0f172a] via-[#1e293b] to-[#334155] rounded-[24px] p-4 sm:p-5 text-white shadow-md border border-white/10 relative overflow-hidden">
           <div className="absolute -right-4 -bottom-4 text-white/10 pointer-events-none">
             <Compass size={96} />
           </div>
@@ -13730,7 +13773,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                   }
                   setActiveSubView(item.view as any);
                 }}
-                className={`w-full relative overflow-hidden bg-gradient-to-br ${item.gradient} rounded-[22px] sm:rounded-[24px] px-4 py-3.5 sm:p-4 flex items-center justify-between gap-3.5 text-left text-white shadow-md hover:shadow-xl hover:-translate-y-0.5 active:scale-[0.98] transition-all group border border-white/20 cursor-pointer`}
+                className={`glassy-gradient-card ${item.glassTint} w-full relative overflow-hidden bg-gradient-to-br ${item.gradient} rounded-[22px] sm:rounded-[24px] px-4 py-3.5 sm:p-4 flex items-center justify-between gap-3.5 text-left text-white shadow-md hover:shadow-xl hover:-translate-y-0.5 active:scale-[0.98] transition-all group border border-white/20 cursor-pointer`}
               >
                 <div className="absolute -bottom-3 -right-3 text-white/15 pointer-events-none group-hover:scale-110 transition-transform duration-300">
                   <IconComp className="w-20 h-20 stroke-[1.4]" />
@@ -13759,7 +13802,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
         </div>
 
         {/* Rodapé de Créditos e Fontes Oficiais da Central de Treinamento em Campo */}
-        <div className="bg-white dark:bg-slate-800 rounded-[24px] p-4 sm:p-5 border border-slate-200/80 dark:border-slate-700 shadow-xs">
+        <div className="glassy-surface-card bg-white dark:bg-slate-800 rounded-[24px] p-4 sm:p-5 border border-slate-200/80 dark:border-slate-700 shadow-xs">
           <div className="flex items-start gap-3">
             <div className="w-9 h-9 rounded-xl bg-amber-50 dark:bg-amber-950/60 border border-amber-200/60 dark:border-amber-800/50 flex items-center justify-center text-amber-600 dark:text-amber-400 shrink-0">
               <BookOpen size={18} />
@@ -13784,7 +13827,8 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
         label: 'Cultura', 
         subtitle: 'História e Ideais', 
         icon: Info, 
-        gradient: 'from-[#0052D4] via-[#4364F7] to-[#6FB1FC]', 
+        gradient: 'from-[#0052D4] via-[#4364F7] to-[#6FB1FC]',
+        glassTint: 'glass-tint-blue',
         view: 'CULTURE', 
         show: true 
       },
@@ -13792,7 +13836,8 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
         label: 'Biblioteca', 
         subtitle: 'Manuais e Livros', 
         icon: Book, 
-        gradient: 'from-[#6a11cb] via-[#7F00FF] to-[#9d4edd]', 
+        gradient: 'from-[#6a11cb] via-[#7F00FF] to-[#9d4edd]',
+        glassTint: 'glass-tint-purple',
         view: 'LIBRARY', 
         show: true 
       },
@@ -13800,7 +13845,8 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
         label: 'Gerenciar', 
         subtitle: 'Administração', 
         icon: Settings, 
-        gradient: 'from-[#fd7e14] via-[#f59e0b] to-[#fbbf24]', 
+        gradient: 'from-[#fd7e14] via-[#f59e0b] to-[#fbbf24]',
+        glassTint: 'glass-tint-amber',
         view: 'MANAGEMENT', 
         show: true 
       },
@@ -13808,7 +13854,8 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
         label: 'Trunfos', 
         subtitle: 'Coleção de Bordados', 
         icon: Trophy, 
-        gradient: 'from-[#e11d48] via-[#f43f5e] to-[#fb7185]', 
+        gradient: 'from-[#e11d48] via-[#f43f5e] to-[#fb7185]',
+        glassTint: 'glass-tint-rose',
         view: 'TRUNFOS', 
         show: true 
       },
@@ -13816,7 +13863,8 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
         label: 'Desbrava +', 
         subtitle: 'Materiais Extras', 
         icon: Sparkles, 
-        gradient: 'from-[#b5179e] via-[#c026d3] to-[#e879f9]', 
+        gradient: 'from-[#b5179e] via-[#c026d3] to-[#e879f9]',
+        glassTint: 'glass-tint-fuchsia',
         view: 'DESBRAVA_PLUS', 
         show: isPathfinder 
       },
@@ -13824,7 +13872,8 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
         label: 'Vídeos', 
         subtitle: 'Canal e Tutoriais', 
         icon: Video, 
-        gradient: 'from-[#059669] via-[#10b981] to-[#34d399]', 
+        gradient: 'from-[#059669] via-[#10b981] to-[#34d399]',
+        glassTint: 'glass-tint-emerald',
         view: 'VIDEOS', 
         show: true 
       }
@@ -13837,7 +13886,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
           {/* Cartão Mobile Horizontal: Bíblia Sagrada */}
           <button 
             onClick={() => setActiveSubView('BIBLE')}
-            className="w-full relative overflow-hidden bg-gradient-to-br from-[#1e40af] via-[#1d4ed8] to-[#3b82f6] rounded-[22px] px-4 py-3.5 flex items-center justify-between gap-3.5 text-left text-white shadow-md active:scale-[0.98] transition-all group border border-white/20"
+            className="glassy-gradient-card glass-tint-blue w-full relative overflow-hidden bg-gradient-to-br from-[#1e40af] via-[#1d4ed8] to-[#3b82f6] rounded-[22px] px-4 py-3.5 flex items-center justify-between gap-3.5 text-left text-white shadow-md active:scale-[0.98] transition-all group border border-white/20"
           >
             <div className="absolute -bottom-3 -right-3 text-white/15 pointer-events-none group-hover:scale-110 transition-transform">
               <Book className="w-20 h-20 stroke-[1.4]" />
@@ -13859,10 +13908,10 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
           {/* Cartão Mobile Horizontal: Classes */}
           <button 
             onClick={() => setActiveSubView('CLASSES')}
-            className={`w-full relative overflow-hidden ${
+            className={`glassy-gradient-card w-full relative overflow-hidden ${
               isPathfinder 
-                ? 'bg-gradient-to-br from-[#dc2626] via-[#b91c1c] to-[#ef4444]' 
-                : 'bg-gradient-to-br from-[#800000] via-[#660000] to-[#991b1b]'
+                ? 'glass-tint-red bg-gradient-to-br from-[#dc2626] via-[#b91c1c] to-[#ef4444]' 
+                : 'glass-tint-crimson bg-gradient-to-br from-[#800000] via-[#660000] to-[#991b1b]'
             } rounded-[22px] px-4 py-3.5 flex items-center justify-between gap-3.5 text-left text-white shadow-md active:scale-[0.98] transition-all group border border-white/20`}
           >
             <div className="absolute -bottom-3 -right-3 text-white/15 pointer-events-none group-hover:scale-110 transition-transform">
@@ -13885,7 +13934,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
           {/* Cartão Mobile Horizontal: Especialidades */}
           <button 
             onClick={() => setActiveSubView('SPECIALTIES')}
-            className="w-full relative overflow-hidden bg-gradient-to-br from-[#d97706] via-[#b45309] to-[#f59e0b] rounded-[22px] px-4 py-3.5 flex items-center justify-between gap-3.5 text-left text-white shadow-md active:scale-[0.98] transition-all group border border-white/20"
+            className="glassy-gradient-card glass-tint-amber w-full relative overflow-hidden bg-gradient-to-br from-[#d97706] via-[#b45309] to-[#f59e0b] rounded-[22px] px-4 py-3.5 flex items-center justify-between gap-3.5 text-left text-white shadow-md active:scale-[0.98] transition-all group border border-white/20"
           >
             <div className="absolute -bottom-3 -right-3 text-white/15 pointer-events-none group-hover:scale-110 transition-transform">
               <Award className="w-20 h-20 stroke-[1.4]" />
@@ -13910,7 +13959,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
             <button
               type="button"
               onClick={() => setActiveSubView('FIELD_TRAINING')}
-              className="relative overflow-hidden bg-gradient-to-br from-[#0f766e] via-[#0284c7] to-[#1e40af] rounded-[22px] p-3.5 flex flex-col justify-between text-left text-white shadow-md active:scale-[0.98] transition-all group border border-white/20 min-h-[118px]"
+              className="glassy-gradient-card glass-tint-teal relative overflow-hidden bg-gradient-to-br from-[#0f766e] via-[#0284c7] to-[#1e40af] rounded-[22px] p-3.5 flex flex-col justify-between text-left text-white shadow-md active:scale-[0.98] transition-all group border border-white/20 min-h-[118px]"
             >
               <div className="absolute -bottom-3 -right-3 text-white/15 pointer-events-none group-hover:scale-110 transition-transform">
                 <Compass className="w-16 h-16 stroke-[1.4]" />
@@ -13940,7 +13989,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                 setSelectedSpecialty(null);
                 setActiveSubView('LIVE_EXAM');
               }}
-              className="relative overflow-hidden bg-gradient-to-br from-[#be123c] via-[#e11d48] to-[#f43f5e] rounded-[22px] p-3.5 flex flex-col justify-between text-left text-white shadow-md active:scale-[0.98] transition-all group border border-white/20 min-h-[118px]"
+              className="glassy-gradient-card glass-tint-rose relative overflow-hidden bg-gradient-to-br from-[#be123c] via-[#e11d48] to-[#f43f5e] rounded-[22px] p-3.5 flex flex-col justify-between text-left text-white shadow-md active:scale-[0.98] transition-all group border border-white/20 min-h-[118px]"
             >
               <div className="absolute -bottom-3 -right-3 text-white/15 pointer-events-none group-hover:scale-110 transition-transform">
                 <QrCode className="w-16 h-16 stroke-[1.4]" />
@@ -13971,7 +14020,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
             {/* Retângulo Grande: Bíblia Sagrada */}
             <button 
               onClick={() => setActiveSubView('BIBLE')}
-              className="w-full md:h-[clamp(116px,16.5vh,158px)] bg-gradient-to-br from-[#1e40af] via-[#1d4ed8] to-[#3b82f6] rounded-[24px] lg:rounded-[28px] p-4 lg:p-5 shadow-lg hover:shadow-2xl hover:-translate-y-1 active:scale-[0.98] transition-all group flex flex-col justify-between text-white text-left relative overflow-hidden border border-white/20"
+              className="glassy-gradient-card glass-tint-blue w-full md:h-[clamp(116px,16.5vh,158px)] bg-gradient-to-br from-[#1e40af] via-[#1d4ed8] to-[#3b82f6] rounded-[24px] lg:rounded-[28px] p-4 lg:p-5 shadow-lg hover:shadow-2xl hover:-translate-y-1 active:scale-[0.98] transition-all group flex flex-col justify-between text-white text-left relative overflow-hidden border border-white/20"
             >
               <div className="absolute -bottom-4 -right-4 text-white/15 pointer-events-none group-hover:scale-110 group-hover:rotate-6 transition-transform duration-300">
                 <Book className="w-32 h-32 lg:w-36 lg:h-36 stroke-[1.4]" />
@@ -13997,10 +14046,10 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
             {/* Retângulo Grande: Classes */}
             <button 
               onClick={() => setActiveSubView('CLASSES')}
-              className={`w-full md:h-[clamp(116px,16.5vh,158px)] ${
+              className={`glassy-gradient-card w-full md:h-[clamp(116px,16.5vh,158px)] ${
                 isPathfinder 
-                  ? 'bg-gradient-to-br from-[#dc2626] via-[#b91c1c] to-[#ef4444]' 
-                  : 'bg-gradient-to-br from-[#800000] via-[#660000] to-[#991b1b]'
+                  ? 'glass-tint-red bg-gradient-to-br from-[#dc2626] via-[#b91c1c] to-[#ef4444]' 
+                  : 'glass-tint-crimson bg-gradient-to-br from-[#800000] via-[#660000] to-[#991b1b]'
               } rounded-[24px] lg:rounded-[28px] p-4 lg:p-5 shadow-lg hover:shadow-2xl hover:-translate-y-1 active:scale-[0.98] transition-all group flex flex-col justify-between text-white text-left relative overflow-hidden border border-white/20`}
             >
               <div className="absolute -bottom-4 -right-4 text-white/15 pointer-events-none group-hover:scale-110 group-hover:rotate-6 transition-transform duration-300">
@@ -14027,7 +14076,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
             {/* Retângulo Grande: Especialidades */}
             <button 
               onClick={() => setActiveSubView('SPECIALTIES')}
-              className="w-full md:h-[clamp(116px,16.5vh,158px)] bg-gradient-to-br from-[#d97706] via-[#b45309] to-[#f59e0b] rounded-[24px] lg:rounded-[28px] p-4 lg:p-5 shadow-lg hover:shadow-2xl hover:-translate-y-1 active:scale-[0.98] transition-all group flex flex-col justify-between text-white text-left relative overflow-hidden border border-white/20"
+              className="glassy-gradient-card glass-tint-amber w-full md:h-[clamp(116px,16.5vh,158px)] bg-gradient-to-br from-[#d97706] via-[#b45309] to-[#f59e0b] rounded-[24px] lg:rounded-[28px] p-4 lg:p-5 shadow-lg hover:shadow-2xl hover:-translate-y-1 active:scale-[0.98] transition-all group flex flex-col justify-between text-white text-left relative overflow-hidden border border-white/20"
             >
               <div className="absolute -bottom-4 -right-4 text-white/15 pointer-events-none group-hover:scale-110 group-hover:rotate-6 transition-transform duration-300">
                 <Award className="w-32 h-32 lg:w-36 lg:h-36 stroke-[1.4]" />
@@ -14074,7 +14123,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                     }
                     setActiveSubView(item.view as any);
                   }} 
-                  className={`w-full relative overflow-hidden bg-gradient-to-br ${item.gradient} rounded-[24px] sm:rounded-[26px] md:rounded-[26px] p-3.5 sm:p-4 flex flex-col justify-between text-left text-white shadow-md hover:shadow-2xl hover:-translate-y-1 active:scale-[0.98] transition-all group min-h-[108px] sm:min-h-[118px] md:min-h-0 md:h-[clamp(96px,13.5vh,124px)] border border-white/20`}
+                  className={`glassy-gradient-card ${item.glassTint} w-full relative overflow-hidden bg-gradient-to-br ${item.gradient} rounded-[24px] sm:rounded-[26px] md:rounded-[26px] p-3.5 sm:p-4 flex flex-col justify-between text-left text-white shadow-md hover:shadow-2xl hover:-translate-y-1 active:scale-[0.98] transition-all group min-h-[108px] sm:min-h-[118px] md:min-h-0 md:h-[clamp(96px,13.5vh,124px)] border border-white/20`}
                 >
                   {/* Marca d'água grande vazada no fundo direito */}
                   <div className="absolute -bottom-3 -right-3 sm:-bottom-4 sm:-right-4 text-white/15 dark:text-white/10 pointer-events-none group-hover:scale-110 group-hover:rotate-6 transition-transform duration-300">
@@ -14108,7 +14157,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
           <button
             type="button"
             onClick={() => setActiveSubView('FIELD_TRAINING')}
-            className="w-full relative overflow-hidden bg-gradient-to-br from-[#0f766e] via-[#0284c7] to-[#1e40af] rounded-[22px] sm:rounded-[26px] px-4 py-3.5 sm:p-4 flex items-center justify-between gap-3.5 text-left text-white shadow-md hover:shadow-xl hover:-translate-y-0.5 active:scale-[0.99] transition-all group border border-white/20 cursor-pointer"
+            className="glassy-gradient-card glass-tint-teal w-full relative overflow-hidden bg-gradient-to-br from-[#0f766e] via-[#0284c7] to-[#1e40af] rounded-[22px] sm:rounded-[26px] px-4 py-3.5 sm:p-4 flex items-center justify-between gap-3.5 text-left text-white shadow-md hover:shadow-xl hover:-translate-y-0.5 active:scale-[0.99] transition-all group border border-white/20 cursor-pointer"
           >
             {/* Marca d'água grande vazada no fundo direito */}
             <div className="absolute -bottom-3 -right-3 text-white/15 pointer-events-none group-hover:scale-110 transition-transform duration-300">
@@ -14153,7 +14202,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                     setSelectedWebUrl(link.url);
                     setActiveSubView('WEB_VIEWER');
                   }}
-                  className="bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 hover:border-slate-200 dark:hover:border-slate-600 rounded-[24px] sm:rounded-[28px] p-4 sm:p-5 flex flex-col justify-between text-left shadow-sm hover:shadow-md hover:-translate-y-0.5 active:scale-[0.98] transition-all group relative overflow-hidden min-h-[105px] sm:min-h-[115px]"
+                  className="glassy-surface-card bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 hover:border-slate-200 dark:hover:border-slate-600 rounded-[24px] sm:rounded-[28px] p-4 sm:p-5 flex flex-col justify-between text-left shadow-sm hover:shadow-md hover:-translate-y-0.5 active:scale-[0.98] transition-all group relative overflow-hidden min-h-[105px] sm:min-h-[115px]"
                 >
                   <div className="absolute -bottom-3 -right-3 text-slate-100 dark:text-slate-700/50 pointer-events-none group-hover:scale-110 transition-transform">
                     <ExternalLink size={72} className="stroke-[1.3]" />
@@ -14181,7 +14230,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
   return (
     <div
       className={`flex flex-row animate-slide-in overflow-hidden relative transition-colors duration-500 ${
-        isGlassyNav && isSidebarOpen
+        isGlassyNav && isEffectiveSidebarExpanded
           ? 'h-full w-full bg-transparent glassy-desktop-frame'
           : 'h-full w-full bg-transparent'
       }`}
@@ -14190,28 +14239,30 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
       <aside 
         ref={sidebarRef}
         onClick={() => {
-          if (!isSidebarOpen) {
+          if (!isEffectiveSidebarExpanded) {
             setIsSidebarOpen(true);
           }
         }}
         className={
           isGlassyNav
-            ? isSidebarOpen
+            ? isEffectiveSidebarExpanded
               ? `hidden md:flex flex-col h-full shrink-0 z-30 select-none transition-all duration-300 ease-in-out justify-between overflow-hidden relative cursor-default ${
                   activeSubView === 'LIVE_EXAM' && hasActiveLiveExamRoom
                     ? 'w-[264px] lg:w-[282px]'
                     : 'w-[238px] lg:w-[254px]'
                 }`
               : 'hidden md:flex flex-col h-[calc(100%-1.5rem)] my-3 ml-3 rounded-[28px] glassy-sidebar-shell shrink-0 z-30 select-none transition-all duration-300 ease-in-out justify-between overflow-hidden relative w-[84px] lg:w-[88px] px-2.5 py-4 cursor-pointer'
-            : `hidden md:flex flex-col h-full bg-white/80 dark:bg-slate-900/75 backdrop-blur-xl border-r border-slate-200/80 dark:border-slate-800 shrink-0 z-30 select-none shadow-sm transition-all duration-300 ease-in-out justify-between overflow-y-auto scrollbar-hide relative ${
-                isSidebarOpen 
+            : `hidden md:flex flex-col h-full bg-white/80 dark:bg-slate-900/75 backdrop-blur-xl border-r border-slate-200/80 dark:border-slate-800 shrink-0 z-30 select-none shadow-sm transition-all duration-300 ease-in-out justify-between ${
+                isCompletedOverlayActive ? 'overflow-hidden' : 'overflow-y-auto scrollbar-hide'
+              } relative ${
+                isEffectiveSidebarExpanded 
                   ? activeSubView === 'LIVE_EXAM' && hasActiveLiveExamRoom
                     ? 'w-72 lg:w-80 p-5 lg:p-6 cursor-default'
                     : 'w-64 lg:w-72 p-5 lg:p-6 cursor-default' 
                   : 'w-[78px] lg:w-[84px] px-2.5 py-4 cursor-pointer'
               }`
         }
-        title={!isSidebarOpen ? "Clique em qualquer lugar para expandir o menu" : undefined}
+        title={!isEffectiveSidebarExpanded ? "Clique em qualquer lugar para expandir o menu" : undefined}
       >
         {!isGlassyNav ? (
           <>
@@ -15292,12 +15343,19 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
             </div>
           </div>
         )}
+        {/* OVERLAY EXCLUSIVO PARA ESPECIALIDADES CONCLUÍDAS NO PC (4 MENUS NO MENU LATERAL) */}
+        {isCompletedOverlayActive && completedSidebarState && (
+          <CompletedSpecialtiesSidebarOverlay
+            state={completedSidebarState}
+            isGlassy={isGlassyNav}
+          />
+        )}
       </aside>
 
       {/* ÁREA DE CONTEÚDO PRINCIPAL (À DIREITA DO MENU NO PC) */}
       <div
         className={`flex flex-col flex-1 h-full min-w-0 overflow-hidden relative ${
-          isGlassyNav && isSidebarOpen ? 'glassy-desktop-sheet' : ''
+          isGlassyNav && isEffectiveSidebarExpanded ? 'glassy-desktop-sheet' : ''
         }`}
       >
         {activeSubView !== 'PROFILE' && activeSubView !== 'BIBLE_BOOKS' && activeSubView !== 'BIBLE_CHAPTERS' && activeSubView !== 'BIBLE_VERSES' && activeSubView !== 'BIBLE_MARKED_VERSES' && activeSubView !== 'BIBLE_MORE' && activeSubView !== 'BIBLE_DICTIONARY' && activeSubView !== 'BIBLE_NOTES' && activeSubView !== 'BIBLE_SETTINGS' && activeSubView !== 'BIBLE_DEVOTIONAL_VIEW' && (
@@ -15551,6 +15609,21 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                 {userAvatar ? <img src={userAvatar} className="w-full h-full object-cover" alt="Perfil" /> : <User size={22} className="landscape:w-4 landscape:h-4" />}
               </button>
             )}
+            {(activeSubView === 'VERSION_HISTORY' || activeSubView === 'DESBRAVA_PLUS_PDF' || activeSubView === 'PDF_VIEWER' || activeSubView === 'CERTIFICADOS_GENERATOR' || activeSubView === 'BIBLE') && (
+              <button
+                type="button"
+                onClick={openSettingsInContent}
+                className={`w-11 h-11 landscape:w-9 landscape:h-9 rounded-2xl active:scale-90 transition-all flex items-center justify-center md:hidden cursor-pointer ${
+                  isGlassyNav
+                    ? 'glassy-header-btn text-slate-700 dark:text-slate-100'
+                    : 'bg-white dark:bg-slate-800 shadow-sm text-slate-600 dark:text-slate-200 border border-slate-100 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700'
+                }`}
+                title="Ajustes"
+                aria-label="Ajustes"
+              >
+                <Settings size={19} strokeWidth={2.3} className="landscape:w-4 landscape:h-4" />
+              </button>
+            )}
             {activeSubView === 'VERSION_HISTORY' && (
               <button
                 type="button"
@@ -15778,7 +15851,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
 
             {/* Resumo Geral dos Dados das Atualizações */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
-              <div className="bg-white dark:bg-slate-800/90 rounded-2xl p-3.5 border border-slate-200/80 dark:border-slate-700/80 shadow-2xs">
+              <div className="glassy-surface-card bg-white dark:bg-slate-800/90 rounded-2xl p-3.5 border border-slate-200/80 dark:border-slate-700/80 shadow-2xs">
                 <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 block">
                   Versão Atual
                 </span>
@@ -15786,7 +15859,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                   v{APP_VERSION}
                 </span>
               </div>
-              <div className="bg-white dark:bg-slate-800/90 rounded-2xl p-3.5 border border-slate-200/80 dark:border-slate-700/80 shadow-2xs">
+              <div className="glassy-surface-card bg-white dark:bg-slate-800/90 rounded-2xl p-3.5 border border-slate-200/80 dark:border-slate-700/80 shadow-2xs">
                 <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 block">
                   Publicação
                 </span>
@@ -15794,7 +15867,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                   {VERSION_HISTORY[0]?.date || APP_BUILD_DATE}
                 </span>
               </div>
-              <div className="bg-white dark:bg-slate-800/90 rounded-2xl p-3.5 border border-slate-200/80 dark:border-slate-700/80 shadow-2xs">
+              <div className="glassy-surface-card bg-white dark:bg-slate-800/90 rounded-2xl p-3.5 border border-slate-200/80 dark:border-slate-700/80 shadow-2xs">
                 <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 block">
                   Versões Lançadas
                 </span>
@@ -15802,7 +15875,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                   {VERSION_HISTORY.length}
                 </span>
               </div>
-              <div className="bg-white dark:bg-slate-800/90 rounded-2xl p-3.5 border border-slate-200/80 dark:border-slate-700/80 shadow-2xs">
+              <div className="glassy-surface-card bg-white dark:bg-slate-800/90 rounded-2xl p-3.5 border border-slate-200/80 dark:border-slate-700/80 shadow-2xs">
                 <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 block">
                   Total de Melhorias
                 </span>
@@ -15814,7 +15887,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
 
             {/* Barra de Pesquisa de Versões e Botão de Atualizar no PC */}
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-              <div className="flex-1 bg-white dark:bg-slate-800/90 rounded-2xl p-3 border border-slate-200 dark:border-slate-700/80 shadow-2xs flex items-center gap-2.5">
+              <div className="glassy-surface-card flex-1 bg-white dark:bg-slate-800/90 rounded-2xl p-3 border border-slate-200 dark:border-slate-700/80 shadow-2xs flex items-center gap-2.5">
                 <Search size={16} className="text-slate-400 ml-1 shrink-0" />
                 <input
                   type="text"
@@ -15838,7 +15911,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                 type="button"
                 onClick={handleManualCheckUpdate}
                 disabled={isCheckingUpdate}
-                className="hidden sm:flex px-4 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black uppercase tracking-wider items-center justify-center gap-2 shadow-sm transition-all active:scale-95 disabled:opacity-70 cursor-pointer shrink-0"
+                className="glassy-gradient-card glass-tint-indigo overflow-hidden hidden sm:flex px-4 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black uppercase tracking-wider items-center justify-center gap-2 shadow-sm transition-all active:scale-95 disabled:opacity-70 cursor-pointer shrink-0"
               >
                 <RefreshCw size={15} className={isCheckingUpdate ? 'animate-spin' : ''} />
                 <span>{isCheckingUpdate ? 'Verificando...' : 'Buscar Atualização'}</span>
@@ -15861,8 +15934,8 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                   key={rel.version}
                   className={`p-4 sm:p-5 rounded-3xl border transition-all ${
                     i === 0
-                      ? 'bg-indigo-50/70 dark:bg-indigo-950/30 border-indigo-300 dark:border-indigo-500/40 shadow-sm'
-                      : 'bg-white dark:bg-slate-800/90 border-slate-200/80 dark:border-slate-700/80 shadow-2xs'
+                      ? 'bg-indigo-50/70 dark:bg-indigo-950/30 border-indigo-300 dark:border-indigo-500/40 shadow-sm backdrop-blur-md'
+                      : 'glassy-surface-card bg-white dark:bg-slate-800/90 border-slate-200/80 dark:border-slate-700/80 shadow-2xs'
                   }`}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
@@ -15918,7 +15991,9 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
               setActiveSubView(preSpecialSubViewRef.current || 'MAIN');
             }}
             onLogout={() => onLogout?.()}
+            onOpenSettings={openSettingsInContent}
             onOpenAdmin={() => setActiveSubView('BIBLE_ADMIN')}
+            onCompletedSidebarChange={setCompletedSidebarState}
           />
         )}
         {activeSubView === 'SETTINGS' && settingsNode && (
@@ -16009,8 +16084,12 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
             );
           }
 
+          const isSettingsActive = activeSubView === 'SETTINGS';
+          const isDbvActive = isPathfinder && !isSettingsActive;
+          const isAvtActive = !isPathfinder && !isSettingsActive;
+
           return isGlassyNav ? (
-            <div className="absolute bottom-2.5 sm:bottom-3 landscape:bottom-1 left-0 right-0 px-6 landscape:px-4 flex flex-col items-center z-50 pointer-events-none md:hidden">
+            <div className="absolute bottom-2.5 sm:bottom-3 landscape:bottom-1 left-0 right-0 px-4 landscape:px-4 flex flex-col items-center z-50 pointer-events-none md:hidden">
               {isNewAreaWithHiddenFloatingMenu && (
                 <button
                   type="button"
@@ -16022,13 +16101,13 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                   <ChevronDown size={15} strokeWidth={2.5} />
                 </button>
               )}
-              <div className="glassy-mobile-dock h-[62px] landscape:h-11 w-full max-w-[336px] landscape:max-w-[280px] rounded-[26px] p-1.5 landscape:p-1 flex items-center gap-1.5 pointer-events-auto relative">
+              <div className="glassy-mobile-dock h-[68px] landscape:h-12 w-full max-w-[368px] landscape:max-w-[320px] rounded-[26px] p-1.5 landscape:p-1 flex items-center gap-1.5 pointer-events-auto relative">
                 {/* Aba Desbravadores */}
                 <button
                   type="button"
                   onClick={() => handleMinistryButtonClick(ClubType.PATHFINDER)}
                   className={`relative overflow-hidden flex-1 h-full rounded-[20px] text-[11px] landscape:text-[10px] font-black uppercase tracking-widest transition-all flex items-center justify-center gap-1.5 group cursor-pointer ${
-                    isPathfinder
+                    isDbvActive
                       ? 'bg-white text-slate-900 shadow-[0_6px_18px_rgba(15,23,42,0.16)]'
                       : 'text-slate-700 dark:text-slate-100 hover:bg-white/25 dark:hover:bg-white/10'
                   }`}
@@ -16037,32 +16116,56 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                     src="https://qfpyjavbncijowjvznkg.supabase.co/storage/v1/object/public/App%20DBV%20Tudo/Desbravadores.png"
                     alt=""
                     className={`w-5 h-5 landscape:w-4 landscape:h-4 object-contain transition-transform duration-300 group-hover:scale-110 ${
-                      isPathfinder ? 'opacity-100' : 'opacity-75'
+                      isDbvActive ? 'opacity-100' : 'opacity-75'
                     }`}
                   />
                   <span className="relative z-10">DBV</span>
-                  {isPathfinder && (
+                  {isDbvActive && (
                     <span className="absolute bottom-1 left-1/2 -translate-x-1/2 w-6 h-[3px] rounded-full bg-[#dc371b]" aria-hidden="true" />
                   )}
                 </button>
 
-                {/* Botão Central Início (Vidro Fosco) */}
-                <button
-                  type="button"
-                  onClick={onBack}
-                  title="Voltar ao Início"
-                  aria-label="Ir para Início"
-                  className="w-11 h-11 landscape:w-8 landscape:h-8 flex-shrink-0 rounded-[18px] glassy-nav-pill flex items-center justify-center text-slate-700 dark:text-white active:scale-90 transition-all cursor-pointer"
-                >
-                  <HomeIcon size={19} strokeWidth={2.3} className="landscape:w-4 landscape:h-4" />
-                </button>
+                {/* Centro: Início acima (pouco maior) e Ajustes abaixo (menor) */}
+                <div className="flex flex-col landscape:flex-row items-center justify-center gap-[3px] landscape:gap-1 shrink-0">
+                  {/* Botão Superior Início */}
+                  <button
+                    type="button"
+                    onClick={onBack}
+                    title="Voltar ao Início"
+                    aria-label="Ir para Início"
+                    className="w-11 h-[32px] landscape:w-8 landscape:h-8 flex-shrink-0 rounded-[14px] landscape:rounded-[12px] glassy-nav-pill flex items-center justify-center text-slate-700 dark:text-white active:scale-90 transition-all cursor-pointer"
+                  >
+                    <HomeIcon size={17} strokeWidth={2.3} className="landscape:w-4 landscape:h-4" />
+                  </button>
+
+                  {/* Botão Inferior Ajustes (menor) */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (isSettingsActive) {
+                        setActiveSubView(preSpecialSubViewRef.current || 'MAIN');
+                      } else {
+                        openSettingsInContent();
+                      }
+                    }}
+                    title="Ajustes do Aplicativo"
+                    aria-label="Ajustes"
+                    className={`relative w-8 h-[21px] landscape:w-7 landscape:h-7 flex-shrink-0 rounded-full flex items-center justify-center active:scale-90 transition-all cursor-pointer ${
+                      isSettingsActive
+                        ? 'bg-white text-indigo-600 shadow-[0_4px_12px_rgba(15,23,42,0.16)]'
+                        : 'glassy-nav-pill text-slate-600 dark:text-slate-200'
+                    }`}
+                  >
+                    <Settings size={12} strokeWidth={2.4} className="landscape:w-3.5 landscape:h-3.5" />
+                  </button>
+                </div>
 
                 {/* Aba Aventureiros */}
                 <button
                   type="button"
                   onClick={() => handleMinistryButtonClick(ClubType.ADVENTURER)}
                   className={`relative overflow-hidden flex-1 h-full rounded-[20px] text-[11px] landscape:text-[10px] font-black uppercase tracking-widest transition-all flex items-center justify-center gap-1.5 group cursor-pointer ${
-                    !isPathfinder
+                    isAvtActive
                       ? 'bg-white text-slate-900 shadow-[0_6px_18px_rgba(15,23,42,0.16)]'
                       : 'text-slate-700 dark:text-slate-100 hover:bg-white/25 dark:hover:bg-white/10'
                   }`}
@@ -16071,18 +16174,18 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                     src="https://qfpyjavbncijowjvznkg.supabase.co/storage/v1/object/public/App%20DBV%20Tudo/Aventureiros/Av_Emblema_A1.png"
                     alt=""
                     className={`w-5 h-5 landscape:w-4 landscape:h-4 object-contain transition-transform duration-300 group-hover:scale-110 ${
-                      !isPathfinder ? 'opacity-100' : 'opacity-75'
+                      isAvtActive ? 'opacity-100' : 'opacity-75'
                     }`}
                   />
                   <span className="relative z-10">AVT</span>
-                  {!isPathfinder && (
+                  {isAvtActive && (
                     <span className="absolute bottom-1 left-1/2 -translate-x-1/2 w-6 h-[3px] rounded-full bg-[#800000]" aria-hidden="true" />
                   )}
                 </button>
               </div>
             </div>
           ) : (
-            <div className="absolute bottom-2 sm:bottom-3 landscape:bottom-1 left-0 right-0 px-8 landscape:px-4 flex flex-col items-center z-50 pointer-events-none md:hidden">
+            <div className="absolute bottom-2 sm:bottom-3 landscape:bottom-1 left-0 right-0 px-4 landscape:px-4 flex flex-col items-center z-50 pointer-events-none md:hidden">
               {isNewAreaWithHiddenFloatingMenu && (
                 <button
                   type="button"
@@ -16094,12 +16197,12 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                   <ChevronDown size={15} strokeWidth={2.5} />
                 </button>
               )}
-              <div className="bg-white/95 dark:bg-slate-800/95 backdrop-blur-md h-16 landscape:h-11 w-full max-w-[320px] landscape:max-w-[270px] rounded-full shadow-2xl flex p-2 landscape:p-1.5 items-center border border-white dark:border-slate-700 space-x-2 pointer-events-auto">
+              <div className="bg-white/95 dark:bg-slate-800/95 backdrop-blur-md h-[68px] landscape:h-12 w-full max-w-[364px] landscape:max-w-[310px] rounded-full shadow-2xl flex p-1.5 landscape:p-1.5 items-center border border-white dark:border-slate-700 space-x-1.5 pointer-events-auto">
                 <button 
                   onClick={() => handleMinistryButtonClick(ClubType.PATHFINDER)} 
-                  className={`relative overflow-hidden flex-1 h-full rounded-full text-[11px] landscape:text-[10px] font-black uppercase tracking-widest transition-all flex items-center justify-center group ${isPathfinder ? 'bg-[#dc371b] text-white shadow-lg' : 'text-slate-500 dark:text-slate-300 hover:text-slate-800 dark:hover:text-white'}`}
+                  className={`relative overflow-hidden flex-1 h-full rounded-full text-[11px] landscape:text-[10px] font-black uppercase tracking-widest transition-all flex items-center justify-center group ${isDbvActive ? 'bg-[#dc371b] text-white shadow-lg' : 'text-slate-500 dark:text-slate-300 hover:text-slate-800 dark:hover:text-white'}`}
                 >
-                  <div className={`absolute -left-1 -bottom-1.5 pointer-events-none select-none grayscale transition-transform duration-500 group-hover:scale-110 ${isPathfinder ? 'opacity-25' : 'opacity-15 dark:opacity-15'}`}>
+                  <div className={`absolute -left-1 -bottom-1.5 pointer-events-none select-none grayscale transition-transform duration-500 group-hover:scale-110 ${isDbvActive ? 'opacity-25' : 'opacity-15 dark:opacity-15'}`}>
                     <img 
                       src="https://qfpyjavbncijowjvznkg.supabase.co/storage/v1/object/public/App%20DBV%20Tudo/Desbravadores.png" 
                       alt="" 
@@ -16108,14 +16211,35 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                   </div>
                   <span className="relative z-10">DBV</span>
                 </button>
-                <button onClick={onBack} className="w-12 h-12 landscape:w-8 landscape:h-8 flex-shrink-0 rounded-full bg-slate-50 dark:bg-slate-700 flex items-center justify-center text-slate-500 dark:text-slate-300 active:scale-90 transition-all">
-                  <HomeIcon size={20} className="landscape:w-4 landscape:h-4" />
-                </button>
+                <div className="flex flex-col landscape:flex-row items-center justify-center gap-[3px] landscape:gap-1 shrink-0">
+                  <button onClick={onBack} title="Início" aria-label="Início" className="w-11 h-[32px] landscape:w-8 landscape:h-8 flex-shrink-0 rounded-full bg-slate-50 dark:bg-slate-700 flex items-center justify-center text-slate-500 dark:text-slate-300 active:scale-90 transition-all">
+                    <HomeIcon size={17} className="landscape:w-4 landscape:h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (isSettingsActive) {
+                        setActiveSubView(preSpecialSubViewRef.current || 'MAIN');
+                      } else {
+                        openSettingsInContent();
+                      }
+                    }}
+                    title="Ajustes do Aplicativo"
+                    aria-label="Ajustes"
+                    className={`w-8 h-[21px] landscape:w-7 landscape:h-7 flex-shrink-0 rounded-full flex items-center justify-center active:scale-90 transition-all ${
+                      isSettingsActive
+                        ? 'bg-indigo-600 text-white shadow-md'
+                        : 'bg-slate-50 dark:bg-slate-700 text-slate-500 dark:text-slate-300'
+                    }`}
+                  >
+                    <Settings size={12} className="landscape:w-3.5 landscape:h-3.5" />
+                  </button>
+                </div>
                 <button 
                   onClick={() => handleMinistryButtonClick(ClubType.ADVENTURER)} 
-                  className={`relative overflow-hidden flex-1 h-full rounded-full text-[11px] landscape:text-[10px] font-black uppercase tracking-widest transition-all flex items-center justify-center group ${!isPathfinder ? 'bg-[#800000] text-white shadow-lg' : 'text-slate-500 dark:text-slate-300 hover:text-slate-800 dark:hover:text-white'}`}
+                  className={`relative overflow-hidden flex-1 h-full rounded-full text-[11px] landscape:text-[10px] font-black uppercase tracking-widest transition-all flex items-center justify-center group ${isAvtActive ? 'bg-[#800000] text-white shadow-lg' : 'text-slate-500 dark:text-slate-300 hover:text-slate-800 dark:hover:text-white'}`}
                 >
-                  <div className={`absolute -right-1 -bottom-1.5 pointer-events-none select-none grayscale transition-transform duration-500 group-hover:scale-110 ${!isPathfinder ? 'opacity-25' : 'opacity-15 dark:opacity-15'}`}>
+                  <div className={`absolute -right-1 -bottom-1.5 pointer-events-none select-none grayscale transition-transform duration-500 group-hover:scale-110 ${isAvtActive ? 'opacity-25' : 'opacity-15 dark:opacity-15'}`}>
                     <img 
                       src="https://qfpyjavbncijowjvznkg.supabase.co/storage/v1/object/public/App%20DBV%20Tudo/Aventureiros/Av_Emblema_A1.png" 
                       alt="" 

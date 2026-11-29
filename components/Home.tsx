@@ -3,6 +3,7 @@ import { ClubType } from '../types';
 import { PathfinderLogo, AdventurerLogo, PROFILE_KEY } from '../constants';
 import { ChevronLeft, Settings, Sparkles, User } from 'lucide-react';
 import { APP_VERSION } from '../versionConfig';
+import { CompletedSpecialtiesSidebarOverlay, CompletedSidebarState } from './Profile';
 
 interface HomeProps {
   onSelectClub: (club: ClubType) => void;
@@ -14,6 +15,7 @@ interface HomeProps {
   profileNode?: React.ReactNode;
   settingsNode?: React.ReactNode;
   onClosePanel?: () => void;
+  completedSidebarState?: CompletedSidebarState | null;
 }
 
 const Home: React.FC<HomeProps> = ({
@@ -25,9 +27,11 @@ const Home: React.FC<HomeProps> = ({
   activePanel = 'HOME',
   profileNode,
   settingsNode,
-  onClosePanel
+  onClosePanel,
+  completedSidebarState
 }) => {
   const isGlassyNav = navStyle !== 'CLASSIC';
+  const isCompletedOverlayActive = activePanel === 'PROFILE' && Boolean(completedSidebarState?.isOpen);
   const [userAvatar, setUserAvatar] = React.useState<string | null>(null);
   const [isLoggedIn, setIsLoggedIn] = React.useState<boolean>(false);
   const [isLogoWobbling, setIsLogoWobbling] = React.useState<boolean>(false);
@@ -99,12 +103,22 @@ const Home: React.FC<HomeProps> = ({
   };
 
   return (
-    <div className="flex h-full w-full overflow-hidden bg-transparent transition-colors duration-500">
+    <div
+      className={`flex h-full w-full overflow-hidden transition-colors duration-500 ${
+        isGlassyNav && isCompletedOverlayActive
+          ? 'bg-transparent glassy-desktop-frame'
+          : 'bg-transparent'
+      }`}
+    >
       {/* Menu Lateral exclusivo para PC (desktop/notebook) */}
       <aside className={
         isGlassyNav
-          ? 'hidden md:flex flex-col justify-between items-center w-[84px] lg:w-[90px] my-3 ml-3 py-5 px-3 rounded-[28px] glassy-sidebar-shell shrink-0 z-30 select-none relative overflow-hidden'
-          : 'hidden md:flex flex-col justify-between items-center w-20 lg:w-22 py-6 px-3 bg-white/70 dark:bg-slate-900/65 backdrop-blur-xl border-r border-slate-200/70 dark:border-slate-800/80 shrink-0 z-30 select-none'
+          ? isCompletedOverlayActive
+            ? 'hidden md:flex flex-col justify-between w-[238px] lg:w-[254px] h-full shrink-0 z-30 select-none relative overflow-hidden transition-all duration-300'
+            : 'hidden md:flex flex-col justify-between items-center w-[84px] lg:w-[90px] my-3 ml-3 py-5 px-3 rounded-[28px] glassy-sidebar-shell shrink-0 z-30 select-none relative overflow-hidden transition-all duration-300'
+          : isCompletedOverlayActive
+            ? 'hidden md:flex flex-col justify-between w-64 lg:w-72 h-full bg-white/80 dark:bg-slate-900/75 backdrop-blur-xl border-r border-slate-200/80 dark:border-slate-800 shrink-0 z-30 select-none relative overflow-hidden transition-all duration-300'
+            : 'hidden md:flex flex-col justify-between items-center w-20 lg:w-22 py-6 px-3 bg-white/70 dark:bg-slate-900/65 backdrop-blur-xl border-r border-slate-200/70 dark:border-slate-800/80 shrink-0 z-30 select-none relative overflow-hidden transition-all duration-300'
       }>
         {/* Topo do Menu Lateral: Foto de Perfil */}
         <div className="flex flex-col items-center">
@@ -186,11 +200,22 @@ const Home: React.FC<HomeProps> = ({
             </span>
           </div>
         </div>
+        {/* Overlay com os 4 menus das Especialidades Concluídas em cima do menu lateral (PC) */}
+        {isCompletedOverlayActive && completedSidebarState && (
+          <CompletedSpecialtiesSidebarOverlay
+            state={completedSidebarState}
+            isGlassy={isGlassyNav}
+          />
+        )}
       </aside>
 
       {/* Área Principal de Conteúdo */}
       {activePanel === 'PROFILE' && profileNode ? (
-        <div className="flex flex-col flex-1 h-full overflow-hidden min-w-0">
+        <div
+          className={`flex flex-col flex-1 h-full overflow-hidden min-w-0 ${
+            isGlassyNav && isCompletedOverlayActive ? 'glassy-desktop-sheet' : ''
+          }`}
+        >
           {profileNode}
         </div>
       ) : activePanel === 'SETTINGS' && settingsNode ? (
@@ -231,28 +256,22 @@ const Home: React.FC<HomeProps> = ({
       >
         {/* Top Header Móvel (visível apenas em telas menores / mobile) */}
         {isGlassyNav ? (
-          <header className="md:hidden sticky top-2 z-20 mx-3.5 mt-2 rounded-[22px] glassy-mobile-dock py-2 px-3 shrink-0 transition-all">
+          <header className="md:hidden sticky top-2 z-20 px-4 pt-1 pb-1 shrink-0 transition-all">
             <div className="w-full flex justify-between items-center">
               <button 
                 onClick={onOpenSettings} 
                 title="Configurações"
                 aria-label="Configurações"
-                className="w-11 h-11 rounded-[15px] glassy-nav-pill text-slate-700 dark:text-slate-100 flex items-center justify-center active:scale-90 transition-all shrink-0 cursor-pointer"
+                className="w-11 h-11 rounded-[16px] glassy-header-btn text-slate-700 dark:text-slate-100 flex items-center justify-center active:scale-90 transition-all shrink-0 cursor-pointer"
               >
                 <Settings size={20} />
               </button>
-
-              <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/60 dark:bg-white/10 border border-white/70 dark:border-white/15">
-                <span className="text-[10px] font-black uppercase tracking-[0.22em] text-slate-700 dark:text-white/90">
-                  DBV Tudo
-                </span>
-              </div>
 
               <button 
                 onClick={onOpenProfile} 
                 title="Perfil"
                 aria-label="Perfil"
-                className="w-11 h-11 rounded-[15px] glassy-nav-pill flex items-center justify-center text-slate-700 dark:text-slate-100 overflow-hidden active:scale-90 transition-all shrink-0 cursor-pointer"
+                className="w-11 h-11 rounded-[16px] glassy-header-btn flex items-center justify-center text-slate-700 dark:text-slate-100 overflow-hidden active:scale-90 transition-all shrink-0 cursor-pointer"
               >
                 {userAvatar ? <img src={userAvatar} className="w-full h-full object-cover" alt="Perfil" /> : <User size={20} />}
               </button>

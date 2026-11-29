@@ -5,7 +5,7 @@ import Home from './components/Home';
 import ClubManagement, { SubViewType } from './components/ClubManagement';
 import LiveSpecialtyExam from './components/LiveSpecialtyExam';
 import Auth from './components/Auth';
-import Profile from './components/Profile';
+import Profile, { CompletedSidebarState } from './components/Profile';
 import UpdateNotification from './components/UpdateNotification';
 import { Settings, X, ChevronLeft, ChevronRight, Search, Moon, Sun, Bell, BellOff, LogOut, LogIn, Sparkles, History, CheckCircle2, RefreshCw, Layers, PanelLeft, Palette, Check } from 'lucide-react';
 import { APP_VERSION, APP_BUILD_DATE, VERSION_HISTORY } from './versionConfig';
@@ -532,6 +532,13 @@ const App: React.FC = () => {
   const [isCheckingUpdate, setIsCheckingUpdate] = useState<boolean>(false);
   const [updateCheckMessage, setUpdateCheckMessage] = useState<string | null>(null);
   const [isReportErrorOpen, setIsReportErrorOpen] = useState<boolean>(false);
+  const [profileCompletedSidebarState, setProfileCompletedSidebarState] = useState<CompletedSidebarState | null>(null);
+
+  useEffect(() => {
+    if (currentView !== 'PROFILE') {
+      setProfileCompletedSidebarState(null);
+    }
+  }, [currentView]);
 
 
   const isUserLoggedIn = React.useMemo(() => {
@@ -1570,9 +1577,9 @@ const App: React.FC = () => {
 
     switch (currentView) {
       case 'LOGIN':
-        return <Auth onLoginSuccess={(guest) => handleLoginSuccess(guest)} view="LOGIN" onViewChange={setCurrentView} />;
+        return <Auth onLoginSuccess={(guest) => handleLoginSuccess(guest)} view="LOGIN" onViewChange={setCurrentView} navStyle={navStyle} />;
       case 'SIGNUP':
-        return <Auth onLoginSuccess={() => handleLoginSuccess(false)} view="SIGNUP" onViewChange={setCurrentView} />;
+        return <Auth onLoginSuccess={() => handleLoginSuccess(false)} view="SIGNUP" onViewChange={setCurrentView} navStyle={navStyle} />;
       case 'HOME':
         return <Home 
           onSelectClub={navigateToClub} 
@@ -1622,6 +1629,7 @@ const App: React.FC = () => {
             isGuest={isGuest}
             navStyle={navStyle}
             activePanel="PROFILE"
+            completedSidebarState={profileCompletedSidebarState}
             onClosePanel={() => setCurrentView('HOME')}
             profileNode={
               <Profile 
@@ -1632,6 +1640,7 @@ const App: React.FC = () => {
                 }} 
                 onLogout={handleLogout}
                 onOpenSettings={handleOpenSettings}
+                onCompletedSidebarChange={setProfileCompletedSidebarState}
                 onOpenAdmin={() => {
                   if (!selectedClub) setSelectedClub(ClubType.PATHFINDER);
                   setPendingSubView('BIBLE_ADMIN');
