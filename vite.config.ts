@@ -39,7 +39,7 @@ export default defineConfig({
     }
   ],
   define: {
-    __APP_VERSION__: JSON.stringify('3.2.5'),
+    __APP_VERSION__: JSON.stringify('3.2.6'),
     __APP_BUILD_TIME__: JSON.stringify(Date.now())
   },
 

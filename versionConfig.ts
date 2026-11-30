@@ -6,14 +6,24 @@ export interface VersionRelease {
   changes: string[];
 }
 
-export const APP_VERSION = '3.2.5';
-export const APP_BUILD_DATE = '30 de Novembro de 2026';
+export const APP_VERSION = '3.2.6';
+export const APP_BUILD_DATE = '01 de Dezembro de 2026';
 
 export const VERSION_HISTORY: VersionRelease[] = [
   {
+    version: '3.2.6',
+    date: '01/12/2026',
+    tag: 'NOVO',
+    title: 'Visualização Ampliada da Insígnia em Especialidades Concluídas',
+    changes: [
+      'Ampliação da Insígnia para Compra: Na área de Especialidades Concluídas (especialmente em "Preciso Comprar"), agora é possível tocar na imagem da especialidade para ampliá-la em tela destacada e mostrar facilmente ao vendedor na loja.',
+      'Navegação e Controle Rápido na Loja: O modal ampliado exibe nome, código e área da especialidade em destaque, setas para avançar entre as próximas insígnias da lista e botão direto para marcar como "Já Comprei" no ato da compra.'
+    ]
+  },
+  {
     version: '3.2.5',
     date: '30/11/2026',
-    tag: 'NOVO',
+    tag: 'ESTÁVEL',
     title: 'Acervo Completo de Meditações Anteriores (Desde Janeiro)',
     changes: [
       'Meditações Anteriores Desde o Início do Ano: A seção Anteriores dos Devocionais agora lista automaticamente todas as meditações da Meditação Jovem (CPB) desde 1º de janeiro até a data atual.',

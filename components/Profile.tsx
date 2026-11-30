@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
-import { ChevronLeft, LogOut, Shield, MapPin, Briefcase, Award, Camera, Check, X, User, Mail, Phone, ChevronDown, Heart, Search, Settings, Layers, Globe, Trophy, ArrowUp, RotateCcw, AlertTriangle, Calendar, Lock, Droplet, CheckCircle2, ShoppingBag, ShoppingCart, Plus, Trash2, Edit3, Share2, Copy, Sparkles, Filter, CheckSquare, Square, Tag, ExternalLink, RefreshCw, FileDown, FileText, Printer, Loader2, ArrowDownAZ } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { ChevronLeft, ChevronRight, LogOut, Shield, MapPin, Briefcase, Award, Camera, Check, X, User, Mail, Phone, ChevronDown, Heart, Search, Settings, Layers, Globe, Trophy, ArrowUp, RotateCcw, AlertTriangle, Calendar, Lock, Droplet, CheckCircle2, ShoppingBag, ShoppingCart, Plus, Trash2, Edit3, Share2, Copy, Sparkles, Filter, CheckSquare, Square, Tag, ExternalLink, RefreshCw, FileDown, FileText, Printer, Loader2, ArrowDownAZ, ZoomIn } from 'lucide-react';
 import { jsPDF } from 'jspdf';
 import { ClubType, Especialidade, UserProfile, Conquista, CompletedSpecialty } from '../types';
 import { MASTERY_RULES } from '../masteryRules';
@@ -851,6 +852,8 @@ const Profile: React.FC<ProfileProps> = ({ club, onBack, onLogout, onOpenAdmin, 
   const [pdfExportType, setPdfExportType] = useState<'ALL_COMPLETED' | 'PENDING_ONLY'>('ALL_COMPLETED');
   const [pdfSortOrder, setPdfSortOrder] = useState<'ALPHABETICAL' | 'CODE' | 'DATE'>('ALPHABETICAL');
   const [isModalScrolled, setIsModalScrolled] = useState(false);
+  const [zoomedSpecialtyId, setZoomedSpecialtyId] = useState<string | number | null>(null);
+  const [zoomedQueueIds, setZoomedQueueIds] = useState<(string | number)[]>([]);
 
   // Campos do formulário de adicionar / editar especialidade concluída
   const [formSelectedSpecialty, setFormSelectedSpecialty] = useState<Especialidade | null>(null);
@@ -3505,20 +3508,42 @@ const Profile: React.FC<ProfileProps> = ({ club, onBack, onLogout, onOpenAdmin, 
                         : 'bg-white dark:bg-slate-800/90 border-slate-100 dark:border-slate-700/80'
                     }`}
                   >
-                    {/* Lado Esquerdo: Imagem + Detalhes */}
+                    {/* Lado Esquerdo: Imagem (clicável para ampliar) + Detalhes */}
                     <div className="flex items-center gap-3.5 min-w-0 flex-1">
-                      <div className="w-14 h-14 flex items-center justify-center shrink-0">
-                        {item.logo ? (
+                      {item.logo ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setZoomedQueueIds(filteredCompletedList.filter(i => Boolean(i.logo)).map(i => i.specialtyId));
+                            setZoomedSpecialtyId(item.specialtyId);
+                          }}
+                          className={`relative w-14 h-14 flex items-center justify-center shrink-0 rounded-2xl transition-all active:scale-90 hover:scale-105 cursor-pointer group/zoom ${
+                            !item.purchased ? 'ring-2 ring-rose-300/70 dark:ring-rose-700/60 bg-white/70 dark:bg-slate-900/40 p-1' : 'p-0.5'
+                          }`}
+                          title="Clique para ampliar a imagem da especialidade"
+                          aria-label={`Ampliar imagem de ${item.name}`}
+                        >
                           <img
                             src={item.logo}
                             alt={item.name}
                             className="w-full h-full object-contain filter drop-shadow-[0_2px_6px_rgba(0,0,0,0.3)] select-none pointer-events-none"
                             loading="lazy"
                           />
-                        ) : (
+                          <span
+                            className={`absolute -bottom-1 -right-1 w-5 h-5 rounded-full flex items-center justify-center shadow-sm border transition-transform group-hover/zoom:scale-110 ${
+                              !item.purchased
+                                ? 'bg-rose-600 text-white border-white dark:border-slate-900'
+                                : 'bg-white/95 dark:bg-slate-800/95 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                            }`}
+                          >
+                            <ZoomIn size={11} strokeWidth={2.5} />
+                          </span>
+                        </button>
+                      ) : (
+                        <div className="w-14 h-14 flex items-center justify-center shrink-0">
                           <Award size={26} className="text-slate-400" />
-                        )}
-                      </div>
+                        </div>
+                      )}
 
                       <div className="min-w-0 flex-1 space-y-1">
                         <div className="flex items-center gap-2 flex-wrap">
@@ -5430,6 +5455,133 @@ const Profile: React.FC<ProfileProps> = ({ club, onBack, onLogout, onOpenAdmin, 
           </div>
         </div>
       )}
+      {/* Modal Ampliado da Insígnia para Mostrar ao Vendedor */}
+      {zoomedSpecialtyId !== null && typeof document !== 'undefined' && (() => {
+        const currentItem = completedSpecialties.find(c => String(c.specialtyId) === String(zoomedSpecialtyId));
+        if (!currentItem || !currentItem.logo) return null;
+
+        const validQueue = zoomedQueueIds.filter(id =>
+          completedSpecialties.some(c => String(c.specialtyId) === String(id) && Boolean(c.logo))
+        );
+        const currentIndex = validQueue.findIndex(id => String(id) === String(zoomedSpecialtyId));
+        const hasPrev = currentIndex > 0;
+        const hasNext = currentIndex >= 0 && currentIndex < validQueue.length - 1;
+
+        return createPortal(
+          <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 animate-in fade-in duration-200">
+            <div
+              className="absolute inset-0 bg-slate-950/85 backdrop-blur-md"
+              onClick={() => setZoomedSpecialtyId(null)}
+            />
+            <div className="relative w-full max-w-sm bg-white dark:bg-slate-900 rounded-[36px] p-5 sm:p-6 shadow-2xl border border-slate-100 dark:border-slate-800 text-center space-y-4 animate-in zoom-in-95 duration-200">
+              {/* Barra Superior: Contador e Botão Fechar */}
+              <div className="flex items-center justify-between gap-2">
+                <span className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider border ${
+                  currentItem.purchased
+                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
+                    : 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30'
+                }`}>
+                  {currentItem.purchased ? 'Já Comprei' : 'Preciso Comprar'}
+                </span>
+
+                {validQueue.length > 1 && currentIndex >= 0 && (
+                  <span className="text-[11px] font-black text-slate-400 uppercase tracking-widest">
+                    {currentIndex + 1} / {validQueue.length}
+                  </span>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => setZoomedSpecialtyId(null)}
+                  className="w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center transition-all active:scale-90 cursor-pointer"
+                  title="Fechar"
+                  aria-label="Fechar visualização ampliada"
+                >
+                  <X size={18} strokeWidth={2.5} />
+                </button>
+              </div>
+
+              {/* Palco da Imagem Ampliada + Navegação Lateral */}
+              <div className="relative bg-slate-50 dark:bg-slate-800/80 rounded-[28px] p-6 border border-slate-100 dark:border-slate-700/70 flex items-center justify-center min-h-[250px] sm:min-h-[280px]">
+                {validQueue.length > 1 && (
+                  <button
+                    type="button"
+                    disabled={!hasPrev}
+                    onClick={() => hasPrev && setZoomedSpecialtyId(validQueue[currentIndex - 1])}
+                    className="absolute left-2.5 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/90 dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-700 text-slate-700 dark:text-slate-200 shadow-md flex items-center justify-center active:scale-90 transition-all disabled:opacity-25 disabled:pointer-events-none cursor-pointer"
+                    title="Especialidade anterior"
+                    aria-label="Especialidade anterior"
+                  >
+                    <ChevronLeft size={20} strokeWidth={2.5} />
+                  </button>
+                )}
+
+                <img
+                  src={currentItem.logo}
+                  alt={currentItem.name}
+                  className="w-52 h-52 sm:w-60 sm:h-60 object-contain filter drop-shadow-[0_10px_22px_rgba(0,0,0,0.28)] select-none"
+                />
+
+                {validQueue.length > 1 && (
+                  <button
+                    type="button"
+                    disabled={!hasNext}
+                    onClick={() => hasNext && setZoomedSpecialtyId(validQueue[currentIndex + 1])}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/90 dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-700 text-slate-700 dark:text-slate-200 shadow-md flex items-center justify-center active:scale-90 transition-all disabled:opacity-25 disabled:pointer-events-none cursor-pointer"
+                    title="Próxima especialidade"
+                    aria-label="Próxima especialidade"
+                  >
+                    <ChevronRight size={20} strokeWidth={2.5} />
+                  </button>
+                )}
+              </div>
+
+              {/* Nome, Código e Área bem visíveis para o vendedor */}
+              <div className="space-y-1.5 px-1">
+                <h3 className="text-lg sm:text-xl font-black uppercase tracking-tight text-slate-900 dark:text-white leading-snug">
+                  {currentItem.name}
+                </h3>
+                <div className="flex items-center justify-center gap-2 flex-wrap">
+                  {currentItem.code && (
+                    <span className="px-2.5 py-0.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200/70 dark:border-indigo-800/60 text-indigo-700 dark:text-indigo-300 text-xs font-black uppercase">
+                      Código {currentItem.code}
+                    </span>
+                  )}
+                  {currentItem.area && (
+                    <span className="px-2.5 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[11px] font-bold uppercase">
+                      {currentItem.area}
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              {/* Botão rápido para marcar como comprada ali mesmo na loja */}
+              <button
+                type="button"
+                onClick={() => togglePurchaseStatus(currentItem.specialtyId)}
+                className={`w-full py-3.5 rounded-2xl font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all active:scale-95 cursor-pointer shadow-md ${
+                  currentItem.purchased
+                    ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-600/25'
+                    : 'bg-rose-600 hover:bg-rose-700 text-white shadow-rose-600/25'
+                }`}
+              >
+                {currentItem.purchased ? (
+                  <>
+                    <Check size={16} strokeWidth={3} />
+                    <span>Marcada como Já Comprei</span>
+                  </>
+                ) : (
+                  <>
+                    <ShoppingBag size={16} />
+                    <span>Marcar como Já Comprei</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>,
+          document.body
+        );
+      })()}
     </div>
   );
 };

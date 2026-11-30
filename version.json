@@ -1,11 +1,10 @@
 {
-  "version": 1796058000000,
-  "versionName": "3.2.5",
-  "buildDate": "2026-11-30T17:00:00.000Z",
-  "timestamp": 1796058000000,
+  "version": 1796115600000,
+  "versionName": "3.2.6",
+  "buildDate": "2026-12-01T09:00:00.000Z",
+  "timestamp": 1796115600000,
   "highlights": [
-    "Meditações Anteriores Desde o Início do Ano: Todos os dias da Meditação Jovem da CPB desde 01/01 agora ficam disponíveis para leitura na área de Devocionais.",
-    "Filtro por Mês e Busca por Data/Título: Encontre facilmente qualquer meditação do ano com os seletores mensais e barra de pesquisa.",
-    "Leitura Completa Sob Demanda: Toque em qualquer dia anterior para abrir o texto completo e salvá-lo no histórico local."
+    "Ampliação da Insígnia para Compra: Toque na imagem de qualquer especialidade em Especialidades Concluídas / Preciso Comprar para ampliá-la e mostrar ao vendedor na loja.",
+    "Navegação Direta na Loja: Avance entre as insígnias da lista e marque como 'Já Comprei' direto no modo ampliado, com nome e código bem visíveis."
   ]
 }
