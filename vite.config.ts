@@ -22,13 +22,24 @@ export default defineConfig({
             }
             return;
           }
+          if (req.url && req.url.startsWith('/api/devocional-cpb')) {
+            try {
+              const { default: handler } = await import('./api/devocional-cpb.ts');
+              await handler(req, res);
+            } catch (err: any) {
+              res.statusCode = 500;
+              res.setHeader('Content-Type', 'application/json');
+              res.end(JSON.stringify({ error: err?.message || 'Internal Server Error' }));
+            }
+            return;
+          }
           next();
         });
       }
     }
   ],
   define: {
-    __APP_VERSION__: JSON.stringify('3.2.3'),
+    __APP_VERSION__: JSON.stringify('3.2.5'),
     __APP_BUILD_TIME__: JSON.stringify(Date.now())
   },
 

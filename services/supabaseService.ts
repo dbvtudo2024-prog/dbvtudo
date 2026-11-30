@@ -3248,6 +3248,205 @@ export async function deleteDevocional(id: string) {
   }
 }
 
+export interface CpbDevocionalData {
+  ok: true;
+  dateIso: string;
+  bookTitle: string;
+  titulo: string;
+  weekday: string;
+  dayMonth: string;
+  verse: string;
+  texto: string;
+  sourceUrl: string;
+  meditacaoUrl: string;
+}
+
+export interface CpbArchiveEntry {
+  dateIso: string;
+  dayLabel: string;
+  weekday: string;
+  dayMonth: string;
+  titulo: string;
+  url: string;
+  bookTitle?: string;
+}
+
+const CPB_DEVOTIONAL_HISTORY_KEY = 'dbv_cpb_devotionals_history_v1';
+const CPB_ARCHIVE_CACHE_KEY = 'dbv_cpb_archive_year_v1';
+
+export function getTodayBrazilDateIso(date = new Date()): string {
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Sao_Paulo',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    }).format(date);
+  } catch {
+    return date.toISOString().slice(0, 10);
+  }
+}
+
+export function formatDevotionalDatePtBr(dateStr: string | undefined): string {
+  if (!dateStr) return '';
+  const match = dateStr.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (match) {
+    return `${match[3]}/${match[2]}/${match[1]}`;
+  }
+  const d = new Date(dateStr);
+  return isNaN(d.getTime()) ? dateStr : d.toLocaleDateString('pt-BR');
+}
+
+export function getCachedCpbDevotionalsHistory(): Devocional[] {
+  try {
+    const raw = localStorage.getItem(CPB_DEVOTIONAL_HISTORY_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveCpbDevotionalToHistory(dev: Devocional): Devocional[] {
+  try {
+    const current = getCachedCpbDevotionalsHistory();
+    const dateKey = (dev.agendado_para || '').slice(0, 10);
+    const filtered = current.filter(
+      (item) => (item.agendado_para || '').slice(0, 10) !== dateKey
+    );
+    const updated = [dev, ...filtered]
+      .sort((a, b) => new Date(b.agendado_para).getTime() - new Date(a.agendado_para).getTime())
+      .slice(0, 380);
+    localStorage.setItem(CPB_DEVOTIONAL_HISTORY_KEY, JSON.stringify(updated));
+    return updated;
+  } catch {
+    return [dev];
+  }
+}
+
+export function getCachedCpbArchiveEntries(): CpbArchiveEntry[] {
+  try {
+    const raw = localStorage.getItem(CPB_ARCHIVE_CACHE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    const currentYear = Number(getTodayBrazilDateIso().slice(0, 4));
+    if (parsed && parsed.year === currentYear && Array.isArray(parsed.items)) {
+      return parsed.items;
+    }
+    return [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveCpbArchiveEntries(entries: CpbArchiveEntry[]): void {
+  try {
+    const currentYear = Number(getTodayBrazilDateIso().slice(0, 4));
+    localStorage.setItem(
+      CPB_ARCHIVE_CACHE_KEY,
+      JSON.stringify({ year: currentYear, updatedAt: Date.now(), items: entries })
+    );
+  } catch {}
+}
+
+export function mergeDevocionaisList(primary: Devocional[], fallbackLocal: Devocional[]): Devocional[] {
+  const map = new Map<string, Devocional>();
+  // Prioriza os registros oficiais vindos do Supabase por data (YYYY-MM-DD)
+  for (const item of primary) {
+    const dateKey = (item.agendado_para || '').slice(0, 10) || item.id;
+    if (!map.has(dateKey)) {
+      map.set(dateKey, item);
+    }
+  }
+  for (const item of fallbackLocal) {
+    const dateKey = (item.agendado_para || '').slice(0, 10) || item.id;
+    if (!map.has(dateKey)) {
+      map.set(dateKey, item);
+    }
+  }
+  return Array.from(map.values()).sort(
+    (a, b) => new Date(b.agendado_para).getTime() - new Date(a.agendado_para).getTime()
+  );
+}
+
+export async function fetchCpbDailyDevotional(forceRefresh = false): Promise<CpbDevocionalData | null> {
+  const todayIso = getTodayBrazilDateIso();
+  if (!forceRefresh) {
+    const localList = getCachedCpbDevotionalsHistory();
+    const cachedToday = localList.find((d) => (d.agendado_para || '').startsWith(todayIso));
+    if (cachedToday && cachedToday.titulo && cachedToday.texto) {
+      return {
+        ok: true,
+        dateIso: todayIso,
+        bookTitle: 'Meditação Jovem',
+        titulo: cachedToday.titulo,
+        weekday: '',
+        dayMonth: '',
+        verse: '',
+        texto: cachedToday.texto,
+        sourceUrl: 'https://mais.cpb.com.br/meditacao-jovem/',
+        meditacaoUrl: cachedToday.link || 'https://mais.cpb.com.br/meditacao-jovem/'
+      };
+    }
+  }
+
+  try {
+    const res = await fetch(`/api/devocional-cpb${forceRefresh ? '?refresh=1' : ''}`, {
+      cache: 'no-store'
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (!data?.ok || !data?.titulo || !data?.texto) return null;
+    return data as CpbDevocionalData;
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchCpbDevotionalArchive(forceRefresh = false): Promise<CpbArchiveEntry[]> {
+  const todayIso = getTodayBrazilDateIso();
+  if (!forceRefresh) {
+    const cached = getCachedCpbArchiveEntries();
+    if (cached.length > 0 && cached[0]?.dateIso === todayIso) {
+      return cached;
+    }
+  }
+
+  try {
+    const res = await fetch(`/api/devocional-cpb?mode=archive${forceRefresh ? '&refresh=1' : ''}`, {
+      cache: 'no-store'
+    });
+    if (!res.ok) return getCachedCpbArchiveEntries();
+    const data = await res.json();
+    if (data?.ok && Array.isArray(data.items)) {
+      const items: CpbArchiveEntry[] = data.items.map((item: any) => ({
+        ...item,
+        bookTitle: data.bookTitle || 'Meditação Jovem'
+      }));
+      saveCpbArchiveEntries(items);
+      return items;
+    }
+  } catch {}
+  return getCachedCpbArchiveEntries();
+}
+
+export async function fetchCpbDevotionalByUrl(url: string, dateIsoHint?: string): Promise<CpbDevocionalData | null> {
+  try {
+    const params = new URLSearchParams({ url });
+    if (dateIsoHint) params.set('dateIso', dateIsoHint);
+    const res = await fetch(`/api/devocional-cpb?${params.toString()}`, {
+      cache: 'no-store'
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (!data?.ok || !data?.titulo || !data?.texto) return null;
+    return data as CpbDevocionalData;
+  } catch {
+    return null;
+  }
+}
+
 // Funções para Perfil do Usuário
 export async function fetchUserProfile(userId: string): Promise<UserProfile | null> {
   try {

@@ -1,12 +1,11 @@
 {
-  "version": 1762732800000,
-  "versionName": "3.2.3",
-  "buildDate": "2026-11-10T00:00:00.000Z",
-  "timestamp": 1762732800000,
+  "version": 1796058000000,
+  "versionName": "3.2.5",
+  "buildDate": "2026-11-30T17:00:00.000Z",
+  "timestamp": 1796058000000,
   "highlights": [
-    "Alternador de Ordem Alfabética e Numérica no Topo: Novo botão no topo ao lado da busca para alternar entre ordem numérica oficial do manual e ordem alfabética.",
-    "Ordem Numérica Oficial como Padrão: A lista passa a exibir por padrão as especialidades organizadas pelo código numérico oficial (001, 002, 003...).",
-    "Ícone Inteligente: Exibe o ícone alfabético quando a lista está numérica para permitir a troca, e assume o ícone numérico quando em ordem alfabética."
+    "Meditações Anteriores Desde o Início do Ano: Todos os dias da Meditação Jovem da CPB desde 01/01 agora ficam disponíveis para leitura na área de Devocionais.",
+    "Filtro por Mês e Busca por Data/Título: Encontre facilmente qualquer meditação do ano com os seletores mensais e barra de pesquisa.",
+    "Leitura Completa Sob Demanda: Toque em qualquer dia anterior para abrir o texto completo e salvá-lo no histórico local."
   ]
 }
-

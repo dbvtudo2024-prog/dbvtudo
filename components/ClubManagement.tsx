@@ -22,7 +22,9 @@ import {
   fetchFaixaConfig, updateFaixaConfig, uploadFaixaImage, FaixaConfig, DEFAULT_FAIXA_CONFIG,
   getOfficialRudUniforms, getOfficialRudEmblems, uploadCultureAsset, RUD_CREDITS,
   updateEspecialidade, invalidateEspecialidadesCache,
-  cleanAndMergeRequirements, fetchRemoteSpecialtyOverrides, applySpecialtyOverrides
+  cleanAndMergeRequirements, fetchRemoteSpecialtyOverrides, applySpecialtyOverrides,
+  fetchCpbDailyDevotional, getTodayBrazilDateIso, getCachedCpbDevotionalsHistory, saveCpbDevotionalToHistory, mergeDevocionaisList,
+  CpbArchiveEntry, getCachedCpbArchiveEntries, fetchCpbDevotionalArchive, fetchCpbDevotionalByUrl, formatDevotionalDatePtBr
 } from '../services/supabaseService';
 import { PROFILE_KEY } from '../constants';
 
@@ -2179,7 +2181,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
     const saved = localStorage.getItem('markedVerses');
     return saved ? JSON.parse(saved) : [];
   });
-  const [selectedTestament, setSelectedTestament] = useState<'ANTIGO' | 'NOVO' | 'TODOS'>('TODOS');
+  const [selectedTestament, setSelectedTestament] = useState<'ANTIGO' | 'NOVO' | 'TODOS'>('ANTIGO');
   const [bibleSearch, setBibleSearch] = useState('');
   const [bibleDictionary, setBibleDictionary] = useState<BibleDictionaryEntry[]>([]);
   const [dictionarySearch, setDictionarySearch] = useState('');
@@ -2341,14 +2343,119 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
     };
   });
 
-  const [devocionais, setDevocionais] = useState<Devocional[]>([]);
+  const [devocionais, setDevocionais] = useState<Devocional[]>(() => getCachedCpbDevotionalsHistory());
+  const [cpbArchiveEntries, setCpbArchiveEntries] = useState<CpbArchiveEntry[]>(() => getCachedCpbArchiveEntries());
+  const [isLoadingCpbArchive, setIsLoadingCpbArchive] = useState(false);
+  const [loadingCpbDateIso, setLoadingCpbDateIso] = useState<string | null>(null);
+  const [cpbArchiveMonthFilter, setCpbArchiveMonthFilter] = useState<string>('ALL');
+  const [cpbArchiveSearch, setCpbArchiveSearch] = useState<string>('');
+  const [isSyncingCpbDevotional, setIsSyncingCpbDevotional] = useState(false);
+  const [cpbSyncNotice, setCpbSyncNotice] = useState<string | null>(null);
   const [newDevocional, setNewDevocional] = useState<Partial<Devocional>>({
     titulo: 'Devocional Diário',
     link: '',
     texto: '',
-    agendado_para: new Date().toISOString().slice(0, 16)
+    agendado_para: `${getTodayBrazilDateIso()}T06:00`
   });
   const [selectedDevocional, setSelectedDevocional] = useState<Devocional | null>(null);
+
+  const syncCpbArchive = useCallback(async (forceRefresh = false) => {
+    setIsLoadingCpbArchive(true);
+    try {
+      const items = await fetchCpbDevotionalArchive(forceRefresh);
+      if (items.length > 0) {
+        setCpbArchiveEntries(items);
+      }
+    } finally {
+      setIsLoadingCpbArchive(false);
+    }
+  }, []);
+
+  const syncTodayCpbDevotional = useCallback(async (currentList: Devocional[], forceRefresh = false) => {
+    const todayIso = getTodayBrazilDateIso();
+    const alreadyHasToday = currentList.some((d) => (d.agendado_para || '').startsWith(todayIso));
+    if (alreadyHasToday && !forceRefresh) return;
+
+    setIsSyncingCpbDevotional(true);
+    try {
+      const cpbData = await fetchCpbDailyDevotional(forceRefresh);
+      if (!cpbData) return;
+
+      const targetDateIso = cpbData.dateIso || todayIso;
+      const scheduledAt = `${targetDateIso}T06:00:00`;
+      const virtualDev: Devocional = {
+        id: `cpb-${targetDateIso}`,
+        titulo: cpbData.titulo,
+        link: cpbData.meditacaoUrl || cpbData.sourceUrl,
+        texto: cpbData.texto,
+        agendado_para: scheduledAt
+      };
+
+      const updatedLocalHistory = saveCpbDevotionalToHistory(virtualDev);
+      setDevocionais((prev) => mergeDevocionaisList(prev, updatedLocalHistory));
+
+      const hasInDbForDate = currentList.some(
+        (d) => !String(d.id).startsWith('cpb-') && (d.agendado_para || '').startsWith(targetDateIso)
+      );
+      const attemptKey = `dbv_cpb_supabase_attempted_${targetDateIso}`;
+
+      if (!hasInDbForDate && (forceRefresh || !localStorage.getItem(attemptKey))) {
+        try {
+          localStorage.setItem(attemptKey, '1');
+        } catch {}
+        const { data } = await createDevocional({
+          titulo: virtualDev.titulo,
+          link: virtualDev.link,
+          texto: virtualDev.texto,
+          agendado_para: scheduledAt
+        });
+        if (data) {
+          const savedList = saveCpbDevotionalToHistory(data);
+          setDevocionais((prev) => mergeDevocionaisList([data, ...prev], savedList));
+        }
+      }
+    } finally {
+      setIsSyncingCpbDevotional(false);
+    }
+  }, []);
+
+  const openArchiveDevotional = useCallback(async (
+    entry: CpbArchiveEntry | null,
+    existingFull?: Devocional
+  ) => {
+    if (existingFull && existingFull.texto) {
+      setSelectedDevocional(existingFull);
+      scrollToTop();
+      return;
+    }
+    if (!entry) return;
+
+    setLoadingCpbDateIso(entry.dateIso);
+    setCpbSyncNotice(null);
+    try {
+      const cpbData = await fetchCpbDevotionalByUrl(entry.url, entry.dateIso);
+      if (!cpbData) {
+        setCpbSyncNotice('Não foi possível carregar este devocional agora. Tente novamente em instantes.');
+        return;
+      }
+
+      const targetDateIso = entry.dateIso || cpbData.dateIso;
+      const virtualDev: Devocional = {
+        id: `cpb-${targetDateIso}`,
+        titulo: cpbData.titulo || entry.titulo,
+        link: cpbData.meditacaoUrl || entry.url,
+        texto: cpbData.texto,
+        agendado_para: `${targetDateIso}T06:00:00`
+      };
+
+      const updatedLocalHistory = saveCpbDevotionalToHistory(virtualDev);
+      setDevocionais((prev) => mergeDevocionaisList(prev, updatedLocalHistory));
+      setSelectedDevocional(virtualDev);
+      scrollToTop();
+    } finally {
+      setLoadingCpbDateIso(null);
+    }
+  }, []);
   const [selectedVideo, setSelectedVideo] = useState<VideoType | null>(null);
 
   const [newVideo, setNewVideo] = useState<Partial<VideoType>>({
@@ -3994,11 +4101,21 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
     } else if (activeSubView.startsWith('BIBLE')) {
       setIsLoading(true);
       fetchDevocionais()
-        .then(setDevocionais)
-        .catch(err => console.warn("Erro ao carregar devocionais:", err))
+        .then((remoteList) => {
+          const merged = mergeDevocionaisList(remoteList || [], getCachedCpbDevotionalsHistory());
+          setDevocionais(merged);
+          syncTodayCpbDevotional(merged, false);
+        })
+        .catch((err) => {
+          console.warn("Erro ao carregar devocionais:", err);
+          const localOnly = getCachedCpbDevotionalsHistory();
+          if (localOnly.length > 0) setDevocionais(localOnly);
+          syncTodayCpbDevotional(localOnly, false);
+        })
         .finally(() => setIsLoading(false));
+      syncCpbArchive(false);
     }
-  }, [activeSubView, club, selectedBibleBook, selectedBibleChapter, dictionarySearch, bibleVersesRetryTrigger]);
+  }, [activeSubView, club, selectedBibleBook, selectedBibleChapter, dictionarySearch, bibleVersesRetryTrigger, syncTodayCpbDevotional, syncCpbArchive]);
 
   useEffect(() => {
     if (activeSubView === 'SPECIALTIES_LIST' && selectedCategory) {
@@ -9549,7 +9666,10 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
             <h3 className="text-xl sm:text-2xl font-black text-white uppercase tracking-tight mb-0.5">Bíblia Sagrada</h3>
             <p className="text-indigo-300 text-[10px] font-black uppercase tracking-[0.2em] mb-3">Versão Almeida Revista e Corrigida</p>
             <button
-              onClick={() => setActiveSubView('BIBLE_BOOKS')}
+              onClick={() => {
+                setSelectedTestament('ANTIGO');
+                setActiveSubView('BIBLE_BOOKS');
+              }}
               className="glassy-gradient-card glass-tint-blue overflow-hidden mb-4 px-5 py-2.5 bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-500 hover:from-blue-500 hover:to-indigo-500 text-white rounded-full text-xs font-black uppercase tracking-wider shadow-lg hover:shadow-xl active:scale-95 transition-all inline-flex items-center gap-2 border border-white/20"
             >
               <BookOpen size={16} />
@@ -9598,7 +9718,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
         <div className="flex justify-center w-full">
           <div className="grid grid-cols-3 gap-3 sm:gap-4 w-full max-w-sm sm:max-w-md">
             {[
-              { label: 'Bíblia', icon: <Book size={24} className="sm:w-7 sm:h-7" strokeWidth={2.5} />, color: 'text-blue-500 dark:text-blue-400', border: 'border-blue-200 dark:border-slate-700', action: () => setActiveSubView('BIBLE_BOOKS') },
+              { label: 'Bíblia', icon: <Book size={24} className="sm:w-7 sm:h-7" strokeWidth={2.5} />, color: 'text-blue-500 dark:text-blue-400', border: 'border-blue-200 dark:border-slate-700', action: () => { setSelectedTestament('ANTIGO'); setActiveSubView('BIBLE_BOOKS'); } },
               { label: 'Devocional', icon: <Heart size={24} className="sm:w-7 sm:h-7" strokeWidth={2.5} />, color: 'text-emerald-500 dark:text-emerald-400', border: 'border-emerald-200 dark:border-slate-700', action: () => {
                 setSelectedDevocional(null);
                 setActiveSubView('BIBLE_DEVOTIONAL_VIEW');
@@ -9672,9 +9792,11 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                            book.book_abbrev.toLowerCase().includes(search);
       
       const bookTestament = (book.testament || '').toLowerCase();
+      const isOldTestament = bookTestament.includes('antigo') || bookTestament.includes('velho') || bookTestament === 'at';
+      const isNewTestament = bookTestament.includes('novo') || bookTestament === 'nt';
       const matchesTestament = selectedTestament === 'TODOS' || 
-                              (selectedTestament === 'ANTIGO' && bookTestament.includes('antigo')) ||
-                              (selectedTestament === 'NOVO' && bookTestament.includes('novo'));
+                              (selectedTestament === 'ANTIGO' && isOldTestament) ||
+                              (selectedTestament === 'NOVO' && isNewTestament);
       
       return matchesSearch && matchesTestament;
     });
@@ -11930,10 +12052,57 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
       setActiveSubView('BIBLE_ADMIN');
     };
 
+    const handleImportCpbTodayToForm = async () => {
+      setIsSyncingCpbDevotional(true);
+      setCpbSyncNotice(null);
+      try {
+        const cpbData = await fetchCpbDailyDevotional(true);
+        if (!cpbData) {
+          setCpbSyncNotice('Não foi possível conectar ao portal Mais CPB agora. Tente novamente em instantes.');
+          return;
+        }
+        setNewDevocional({
+          titulo: cpbData.titulo,
+          link: cpbData.meditacaoUrl || cpbData.sourceUrl,
+          texto: cpbData.texto,
+          agendado_para: `${cpbData.dateIso || getTodayBrazilDateIso()}T06:00`
+        });
+        setCpbSyncNotice(`Meditação "${cpbData.titulo}" carregada direto da CPB!`);
+      } finally {
+        setIsSyncingCpbDevotional(false);
+      }
+    };
+
     return (
       <div className="animate-slide-in space-y-6 pt-2 pb-28">
         {/* Formulário */}
-        <div className="space-y-5 bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 p-6 rounded-[32px] shadow-sm">
+        <div className="glassy-surface-card space-y-5 bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 p-6 rounded-[32px] shadow-sm">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-2 border-b border-slate-100 dark:border-slate-700/70">
+            <div>
+              <span className="text-[10px] font-black uppercase tracking-widest text-blue-600 dark:text-blue-400 block">
+                Importação Automática CPB
+              </span>
+              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                Puxe a Meditação Jovem de hoje direto do Mais CPB com 1 toque.
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={isSyncingCpbDevotional}
+              onClick={handleImportCpbTodayToForm}
+              className="glassy-gradient-card glass-tint-blue overflow-hidden px-4 py-2.5 rounded-2xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-[11px] font-black uppercase tracking-wider inline-flex items-center justify-center gap-1.5 shadow-sm cursor-pointer shrink-0"
+            >
+              <RefreshCw size={14} className={isSyncingCpbDevotional ? 'animate-spin' : ''} />
+              <span>{isSyncingCpbDevotional ? 'Buscando...' : 'Puxar Meditação de Hoje (CPB)'}</span>
+            </button>
+          </div>
+
+          {cpbSyncNotice && (
+            <div className="px-4 py-2.5 rounded-2xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/60 text-blue-700 dark:text-blue-300 text-xs font-bold">
+              {cpbSyncNotice}
+            </div>
+          )}
+
           <div className="space-y-2">
             <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-2">TÍTULO DO DEVOCIONAL</label>
             <input 
@@ -12043,22 +12212,92 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
   };
 
   const renderBibleDevotionalView = () => {
-    // Se não houver devocional selecionado, tenta encontrar o de hoje
+    // Se não houver devocional selecionado, tenta encontrar o de hoje (horário do Brasil)
+    const today = getTodayBrazilDateIso();
+    const mergedDevocionais = mergeDevocionaisList(devocionais, getCachedCpbDevotionalsHistory());
     let currentDev = selectedDevocional;
     if (!currentDev) {
-      const today = new Date().toISOString().split('T')[0];
-      currentDev = devocionais.find(d => d.agendado_para.startsWith(today));
+      currentDev = mergedDevocionais.find(d => (d.agendado_para || '').startsWith(today));
+    }
+    const currentDateKey = (currentDev?.agendado_para || '').slice(0, 10);
+
+    // Mescla devocionais já salvos (Supabase / cache local) com todo o acervo CPB desde 01/01 do ano
+    const previousMap = new Map<string, {
+      dateIso: string;
+      titulo: string;
+      weekday?: string;
+      fullDev?: Devocional;
+      archiveEntry?: CpbArchiveEntry;
+    }>();
+
+    const now = new Date();
+    for (const d of mergedDevocionais) {
+      const dateKey = (d.agendado_para || '').slice(0, 10);
+      const devDate = new Date(d.agendado_para);
+      if (devDate <= now && d.id !== currentDev?.id && dateKey !== currentDateKey) {
+        previousMap.set(dateKey || String(d.id), {
+          dateIso: dateKey,
+          titulo: d.titulo,
+          fullDev: d
+        });
+      }
     }
 
-    // Devocionais anteriores (que já passaram da data/hora agendada)
-    const now = new Date();
-    const previousDevs = devocionais
-      .filter(d => {
-        const devDate = new Date(d.agendado_para);
-        // Só mostra se já passou e não é o que está sendo exibido no topo
-        return devDate <= now && d.id !== currentDev?.id;
-      })
-      .sort((a, b) => new Date(b.agendado_para).getTime() - new Date(a.agendado_para).getTime());
+    for (const entry of cpbArchiveEntries) {
+      if (entry.dateIso === currentDateKey || entry.dateIso > today) continue;
+      const existing = previousMap.get(entry.dateIso);
+      if (existing) {
+        existing.archiveEntry = entry;
+        if (!existing.weekday && entry.weekday) existing.weekday = entry.weekday;
+      } else {
+        previousMap.set(entry.dateIso, {
+          dateIso: entry.dateIso,
+          titulo: entry.titulo,
+          weekday: entry.weekday,
+          archiveEntry: entry
+        });
+      }
+    }
+
+    const allPreviousItems = Array.from(previousMap.values()).sort((a, b) =>
+      b.dateIso.localeCompare(a.dateIso)
+    );
+
+    const monthNamesShort: Record<string, string> = {
+      '01': 'Jan', '02': 'Fev', '03': 'Mar', '04': 'Abr',
+      '05': 'Mai', '06': 'Jun', '07': 'Jul', '08': 'Ago',
+      '09': 'Set', '10': 'Out', '11': 'Nov', '12': 'Dez'
+    };
+    const availableMonths = Array.from(
+      new Set(allPreviousItems.map((i) => i.dateIso.slice(5, 7)).filter((m) => Boolean(monthNamesShort[m])))
+    ).sort((a, b) => a.localeCompare(b));
+
+    const normalizedSearch = cpbArchiveSearch
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .trim();
+
+    const filteredPreviousItems = allPreviousItems.filter((item) => {
+      if (cpbArchiveMonthFilter !== 'ALL' && item.dateIso.slice(5, 7) !== cpbArchiveMonthFilter) {
+        return false;
+      }
+      if (!normalizedSearch) return true;
+      const dateBr = formatDevotionalDatePtBr(item.dateIso);
+      const searchable = `${item.titulo} ${dateBr} ${item.weekday || ''}`
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '');
+      return searchable.includes(normalizedSearch);
+    });
+
+    const isCpbDevotional = Boolean(
+      currentDev && (String(currentDev.id).startsWith('cpb-') || (currentDev.link || '').includes('cpb.com.br') || (currentDev.texto || '').includes('Meditação Jovem CPB'))
+    );
+    const isVideoLink = Boolean(
+      currentDev?.link && /youtube\.com|youtu\.be|vimeo\.com|\.mp4/i.test(currentDev.link)
+    );
+    const isViewingPastDevotional = Boolean(currentDev && currentDateKey && currentDateKey !== today);
 
     return (
       <div className="animate-slide-in h-full flex flex-col pt-1 pb-28">
@@ -12080,21 +12319,66 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
           </button>
           <div className="text-center">
             <h3 className="text-sm font-black text-slate-800 dark:text-white uppercase tracking-widest">Meditação</h3>
-            <p className="text-[9px] font-black text-blue-500 uppercase tracking-[0.2em]">Devocional</p>
+            <p className="text-[9px] font-black text-blue-500 uppercase tracking-[0.2em]">
+              {isCpbDevotional ? 'Meditação Jovem • CPB' : 'Devocional'}
+            </p>
           </div>
-          <div className="w-11"></div> {/* Espaçador para centralizar */}
+          <button
+            type="button"
+            disabled={isSyncingCpbDevotional || isLoadingCpbArchive}
+            onClick={() => {
+              setSelectedDevocional(null);
+              syncTodayCpbDevotional(mergedDevocionais, true);
+              syncCpbArchive(true);
+            }}
+            className="glassy-pill-chip w-11 h-11 bg-white dark:bg-slate-800 rounded-2xl shadow-sm text-blue-600 dark:text-blue-400 active:scale-90 transition-all border border-slate-100 dark:border-slate-700 flex items-center justify-center hover:bg-blue-50 dark:hover:bg-slate-700 disabled:opacity-50 cursor-pointer"
+            title="Sincronizar Meditação Jovem e Acervo do Ano (CPB)"
+            aria-label="Sincronizar Meditação Jovem"
+          >
+            <RefreshCw size={18} strokeWidth={2.4} className={isSyncingCpbDevotional || isLoadingCpbArchive ? 'animate-spin' : ''} />
+          </button>
         </div>
 
         <div className="space-y-6 overflow-y-auto scrollbar-hide px-1 pb-10">
-          {/* Devocional do Dia ou Estado Vazio */}
+          {cpbSyncNotice && (
+            <div className="glassy-surface-card rounded-2xl px-4 py-3 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-amber-800 dark:text-amber-200 text-xs font-bold flex items-center justify-between gap-3">
+              <span>{cpbSyncNotice}</span>
+              <button type="button" onClick={() => setCpbSyncNotice(null)} className="opacity-70 hover:opacity-100 cursor-pointer">
+                <X size={14} />
+              </button>
+            </div>
+          )}
+
+          {/* Devocional do Dia ou Selecionado */}
           {currentDev ? (
-            <div className="glassy-surface-card bg-white dark:bg-slate-800 rounded-[40px] p-8 shadow-sm border border-slate-100 dark:border-slate-700 space-y-6">
+            <div className="glassy-surface-card bg-white dark:bg-slate-800 rounded-[40px] p-6 sm:p-8 shadow-sm border border-slate-100 dark:border-slate-700 space-y-6">
               <div className="text-center space-y-2">
+                <div className="flex flex-wrap items-center justify-center gap-2 mb-1">
+                  {isCpbDevotional && (
+                    <span className="glassy-pill-chip inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 dark:bg-blue-950/50 border border-blue-200/70 dark:border-blue-800/60 text-blue-600 dark:text-blue-300 text-[9px] font-black uppercase tracking-widest">
+                      <BookOpen size={11} />
+                      <span>Meditação Jovem • Mais CPB</span>
+                    </span>
+                  )}
+                  {isViewingPastDevotional && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedDevocional(null);
+                        scrollToTop();
+                      }}
+                      className="glassy-pill-chip inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200/70 dark:border-emerald-800/60 text-emerald-700 dark:text-emerald-300 text-[9px] font-black uppercase tracking-widest hover:brightness-95 transition-all cursor-pointer"
+                    >
+                      <Calendar size={11} />
+                      <span>Ir para Meditação de Hoje</span>
+                    </button>
+                  )}
+                </div>
                 <h2 className="text-2xl font-black text-slate-800 dark:text-white uppercase tracking-tight">{currentDev.titulo}</h2>
                 <div className="flex items-center justify-center space-x-2">
                   <div className="h-px bg-blue-100 dark:bg-blue-900 w-8"></div>
                   <p className="text-[10px] font-black text-blue-500 uppercase tracking-[0.2em]">
-                    {new Date(currentDev.agendado_para).toLocaleDateString('pt-BR')}
+                    {formatDevotionalDatePtBr(currentDev.agendado_para)}
                   </p>
                   <div className="h-px bg-blue-100 dark:bg-blue-900 w-8"></div>
                 </div>
@@ -12103,7 +12387,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
               <div className="h-px bg-slate-100 dark:bg-slate-700 w-full opacity-50"></div>
 
               <div className="prose prose-slate max-w-none">
-                <p className="text-slate-600 dark:text-slate-300 font-bold text-[17px] leading-[1.8] text-justify whitespace-pre-wrap selection:bg-blue-100 selection:text-blue-900">
+                <p className="text-slate-600 dark:text-slate-300 font-bold text-[16px] sm:text-[17px] leading-[1.8] text-justify whitespace-pre-wrap selection:bg-blue-100 selection:text-blue-900">
                   {currentDev.texto}
                 </p>
               </div>
@@ -12115,10 +12399,31 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                   rel="noopener noreferrer"
                   className="glassy-gradient-card glass-tint-blue overflow-hidden w-full py-5 bg-blue-600 text-white rounded-[24px] font-black uppercase tracking-widest text-[11px] flex items-center justify-center space-x-3 shadow-xl dark:shadow-none active:scale-[0.98] transition-all group"
                 >
-                  <Video size={18} className="group-hover:scale-110 transition-transform" />
-                  <span>Assistir Conteúdo em Vídeo</span>
+                  {isVideoLink ? (
+                    <>
+                      <Video size={18} className="group-hover:scale-110 transition-transform" />
+                      <span>Assistir Conteúdo em Vídeo</span>
+                    </>
+                  ) : (
+                    <>
+                      <BookOpen size={18} className="group-hover:scale-110 transition-transform" />
+                      <span>Ler na Meditação Oficial CPB</span>
+                    </>
+                  )}
                 </a>
               )}
+            </div>
+          ) : isSyncingCpbDevotional ? (
+            <div className="glassy-surface-card bg-white dark:bg-slate-800 rounded-[40px] p-12 text-center border border-slate-100 dark:border-slate-700 shadow-sm space-y-4">
+              <div className="w-16 h-16 bg-blue-50 dark:bg-blue-950/40 rounded-full flex items-center justify-center text-blue-600 dark:text-blue-400 mx-auto">
+                <RefreshCw size={28} className="animate-spin" />
+              </div>
+              <p className="text-blue-600 dark:text-blue-400 font-black uppercase text-xs tracking-widest">
+                Sincronizando Meditação Jovem...
+              </p>
+              <p className="text-slate-400 dark:text-slate-400 font-bold text-xs">
+                Buscando a leitura devocional de hoje no portal Mais CPB.
+              </p>
             </div>
           ) : (
             <div className="glassy-surface-card bg-white dark:bg-slate-800 rounded-[40px] p-12 text-center border border-slate-100 dark:border-slate-700 shadow-sm">
@@ -12126,39 +12431,123 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                 <Heart size={40} className="animate-pulse" />
               </div>
               <p className="text-slate-400 font-black uppercase text-xs tracking-widest mb-2">Momento de Reflexão</p>
-              <p className="text-slate-300 dark:text-slate-500 font-bold text-sm">Nenhum devocional disponível no momento.</p>
+              <p className="text-slate-300 dark:text-slate-500 font-bold text-sm mb-4">Nenhum devocional disponível no momento.</p>
+              <button
+                type="button"
+                onClick={() => syncTodayCpbDevotional(mergedDevocionais, true)}
+                className="glassy-gradient-card glass-tint-blue overflow-hidden px-5 py-3 bg-blue-600 text-white rounded-2xl text-xs font-black uppercase tracking-wider inline-flex items-center gap-2 cursor-pointer"
+              >
+                <RefreshCw size={14} />
+                <span>Buscar Meditação CPB de Hoje</span>
+              </button>
             </div>
           )}
 
-        {/* Devocionais Anteriores */}
-        {previousDevs.length > 0 && (
-          <div className="space-y-4 pt-4">
-            <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-[0.3em] px-2">Anteriores</h4>
-            <div className="grid grid-cols-1 gap-3">
-              {previousDevs.map((dev) => (
-                <button 
-                  key={dev.id}
-                  onClick={() => {
-                    setSelectedDevocional(dev);
-                    scrollToTop();
-                  }}
-                  className="glassy-surface-card bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-[28px] p-5 flex items-center space-x-4 shadow-sm active:scale-[0.98] transition-all group text-left"
-                >
-                  <div className="w-12 h-12 bg-emerald-50 dark:bg-emerald-950/40 rounded-2xl flex items-center justify-center text-emerald-500 group-hover:scale-110 transition-transform">
-                    <Heart size={20} />
+          {/* Devocionais Anteriores (desde 01/01 do ano) */}
+          {(allPreviousItems.length > 0 || isLoadingCpbArchive) && (
+            <div className="space-y-4 pt-4">
+              <div className="flex items-center justify-between px-2">
+                <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-[0.25em]">
+                  Anteriores ({allPreviousItems.length})
+                </h4>
+                {isLoadingCpbArchive && (
+                  <span className="inline-flex items-center gap-1.5 text-[10px] font-bold text-blue-500">
+                    <Loader2 size={12} className="animate-spin" />
+                    <span>Atualizando acervo...</span>
+                  </span>
+                )}
+              </div>
+
+              {/* Busca e Filtro por Mês */}
+              {allPreviousItems.length > 5 && (
+                <div className="space-y-2.5 px-1">
+                  <div className="relative">
+                    <Search size={15} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 z-10 pointer-events-none" />
+                    <input
+                      type="text"
+                      value={cpbArchiveSearch}
+                      onChange={(e) => setCpbArchiveSearch(e.target.value)}
+                      placeholder="Buscar meditação por título ou data (ex: 15/03)..."
+                      className="glassy-surface-card w-full pl-10 pr-9 py-2.5 bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 rounded-2xl text-xs font-bold text-slate-700 dark:text-slate-200 placeholder:text-slate-400 outline-none focus:border-blue-400"
+                    />
+                    {cpbArchiveSearch && (
+                      <button
+                        type="button"
+                        onClick={() => setCpbArchiveSearch('')}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 z-10 cursor-pointer"
+                      >
+                        <X size={14} />
+                      </button>
+                    )}
                   </div>
-                  <div className="flex-grow">
-                    <h5 className="font-black text-slate-800 dark:text-white text-sm uppercase tracking-tight line-clamp-1">{dev.titulo}</h5>
-                    <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest mt-0.5">
-                      {new Date(dev.agendado_para).toLocaleDateString('pt-BR')}
-                    </p>
+
+                  {availableMonths.length > 1 && (
+                    <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-hide pb-1">
+                      <button
+                        type="button"
+                        onClick={() => setCpbArchiveMonthFilter('ALL')}
+                        className={`shrink-0 px-3 py-1.5 rounded-full text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer ${
+                          cpbArchiveMonthFilter === 'ALL'
+                            ? 'glassy-gradient-card glass-tint-blue !bg-blue-600 text-white shadow-sm'
+                            : 'glassy-pill-chip bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/70 dark:border-slate-700'
+                        }`}
+                      >
+                        Todos
+                      </button>
+                      {availableMonths.map((monthKey) => (
+                        <button
+                          key={monthKey}
+                          type="button"
+                          onClick={() => setCpbArchiveMonthFilter(monthKey)}
+                          className={`shrink-0 px-3 py-1.5 rounded-full text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer ${
+                            cpbArchiveMonthFilter === monthKey
+                              ? 'glassy-gradient-card glass-tint-blue !bg-blue-600 text-white shadow-sm'
+                              : 'glassy-pill-chip bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/70 dark:border-slate-700'
+                          }`}
+                        >
+                          {monthNamesShort[monthKey]}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 gap-3">
+                {filteredPreviousItems.length === 0 ? (
+                  <div className="glassy-surface-card bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-[28px] p-6 text-center text-xs font-bold text-slate-400">
+                    Nenhuma meditação encontrada para este filtro.
                   </div>
-                  <ChevronRight size={16} className="text-slate-200 dark:text-slate-600" />
-                </button>
-              ))}
+                ) : (
+                  filteredPreviousItems.map((item) => {
+                    const isItemLoading = loadingCpbDateIso === item.dateIso;
+                    return (
+                      <button
+                        key={item.dateIso}
+                        type="button"
+                        disabled={Boolean(loadingCpbDateIso)}
+                        onClick={() => openArchiveDevotional(item.archiveEntry || null, item.fullDev)}
+                        className="glassy-surface-card bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-[28px] p-4 sm:p-5 flex items-center space-x-4 shadow-sm active:scale-[0.98] transition-all group text-left disabled:opacity-70 cursor-pointer"
+                      >
+                        <div className="w-12 h-12 shrink-0 bg-emerald-50 dark:bg-emerald-950/40 rounded-2xl flex items-center justify-center text-emerald-500 group-hover:scale-110 transition-transform">
+                          {isItemLoading ? <Loader2 size={20} className="animate-spin text-blue-500" /> : <Heart size={20} />}
+                        </div>
+                        <div className="flex-grow min-w-0">
+                          <h5 className="font-black text-slate-800 dark:text-white text-sm uppercase tracking-tight line-clamp-1">
+                            {item.titulo}
+                          </h5>
+                          <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-0.5">
+                            {formatDevotionalDatePtBr(item.dateIso)}{item.weekday ? ` • ${item.weekday}` : ''}
+                          </p>
+                        </div>
+                        <ChevronRight size={16} className="shrink-0 text-slate-300 dark:text-slate-600" />
+                      </button>
+                    );
+                  })
+                )}
+              </div>
             </div>
-          </div>
-        )}
+          )}
         </div>
       </div>
     );

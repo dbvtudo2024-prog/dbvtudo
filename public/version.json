@@ -1,11 +1,11 @@
 {
-  "version": 1760627500000,
-  "versionName": "3.1.2",
-  "buildDate": "2026-10-16T14:45:00.000Z",
-  "timestamp": 1760627500000,
+  "version": 1796058000000,
+  "versionName": "3.2.5",
+  "buildDate": "2026-11-30T17:00:00.000Z",
+  "timestamp": 1796058000000,
   "highlights": [
-    "Gerador Didático de Slides (.pptx) em Especialidades com IA Gemini: Respostas didáticas completas para todas as questões e requisitos oficiais, pontos fundamentais de fixação, dinâmicas práticas na unidade, conselhos pedagógicos ao instrutor e design temático por área dos Desbravadores",
-    "Central de Notificações de Versões Ativada: Detecção automática e imediata de novas versões com alerta na tela, aviso nativo no celular/PC e boas-vindas com o que há de novo ao abrir o app",
-    "Estabilidade e Sincronização: Visualizador de itens oficiais no modal de apresentação sincronizado com o banco e suporte aprimorado aos modelos Gemini 3.5 Flash Lite"
+    "Meditações Anteriores Desde o Início do Ano: Todos os dias da Meditação Jovem da CPB desde 01/01 agora ficam disponíveis para leitura na área de Devocionais.",
+    "Filtro por Mês e Busca por Data/Título: Encontre facilmente qualquer meditação do ano com os seletores mensais e barra de pesquisa.",
+    "Leitura Completa Sob Demanda: Toque em qualquer dia anterior para abrir o texto completo e salvá-lo no histórico local."
   ]
 }

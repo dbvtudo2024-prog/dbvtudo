@@ -6,14 +6,37 @@ export interface VersionRelease {
   changes: string[];
 }
 
-export const APP_VERSION = '3.2.3';
-export const APP_BUILD_DATE = '10 de Novembro de 2026';
+export const APP_VERSION = '3.2.5';
+export const APP_BUILD_DATE = '30 de Novembro de 2026';
 
 export const VERSION_HISTORY: VersionRelease[] = [
   {
+    version: '3.2.5',
+    date: '30/11/2026',
+    tag: 'NOVO',
+    title: 'Acervo Completo de Meditações Anteriores (Desde Janeiro)',
+    changes: [
+      'Meditações Anteriores Desde o Início do Ano: A seção Anteriores dos Devocionais agora lista automaticamente todas as meditações da Meditação Jovem (CPB) desde 1º de janeiro até a data atual.',
+      'Leitura Completa Sob Demanda e Cache Local: Ao tocar em qualquer dia anterior, o texto integral, versículo bíblico e link oficial são carregados instantaneamente e salvos no dispositivo.',
+      'Filtro por Mês e Pesquisa Rápida: Adicionados filtros mensais (Jan a Nov) e barra de busca por título ou data para localizar qualquer meditação do ano com facilidade.'
+    ]
+  },
+  {
+    version: '3.2.4',
+    date: '30/11/2026',
+    tag: 'ESTÁVEL',
+    title: 'Sincronização Automática Diária da Meditação Jovem (CPB)',
+    changes: [
+      'Meditação Jovem da CPB Automática: A área de Devocionais dentro da Bíblia agora busca e exibe automaticamente a Meditação Jovem oficial do dia diretamente do portal Mais CPB.',
+      'Histórico Dia a Dia: Os devocionais sincronizados passam a ser registrados automaticamente por data (horário do Brasil), preenchendo a lista de leituras anteriores com link direto para a página oficial da CPB.',
+      'Importação com 1 Toque no Admin: Adicionado botão no painel administrativo de devocionais para puxar a Meditação Jovem do dia imediatamente antes de editar ou agendar.',
+      'Filtro Inicial da Bíblia no Antigo Testamento: A lista de livros da Bíblia Sagrada agora abre diretamente filtrada nos 39 livros do Antigo Testamento.'
+    ]
+  },
+  {
     version: '3.2.3',
     date: '10/11/2026',
-    tag: 'NOVO',
+    tag: 'ESTÁVEL',
     title: 'Alternador de Ordem Alfabética e Numérica no Topo das Especialidades',
     changes: [
       'Alternador de Ordenação no Topo: Adicionado ícone dedicado no cabeçalho superior ao lado do botão de pesquisa na listagem de especialidades para alternar instantaneamente entre a ordem numérica por código e a ordem alfabética.',
