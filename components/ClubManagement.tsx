@@ -2349,6 +2349,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
   const [loadingCpbDateIso, setLoadingCpbDateIso] = useState<string | null>(null);
   const [cpbArchiveMonthFilter, setCpbArchiveMonthFilter] = useState<string>('ALL');
   const [cpbArchiveSearch, setCpbArchiveSearch] = useState<string>('');
+  const devotionalPreviousRef = useRef<HTMLDivElement>(null);
   const [isSyncingCpbDevotional, setIsSyncingCpbDevotional] = useState(false);
   const [cpbSyncNotice, setCpbSyncNotice] = useState<string | null>(null);
   const [newDevocional, setNewDevocional] = useState<Partial<Devocional>>({
@@ -12300,9 +12301,9 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
     const isViewingPastDevotional = Boolean(currentDev && currentDateKey && currentDateKey !== today);
 
     return (
-      <div className="animate-slide-in h-full flex flex-col pt-1 pb-28">
+      <div className="animate-slide-in h-full min-h-0 flex flex-col pt-1">
         {/* Cabeçalho Customizado Fixo no Topo */}
-        <div className="sticky top-0 z-30 glassy-surface-card flex items-center justify-between mb-4 py-2 px-3 bg-[#F8FAFC]/90 dark:bg-slate-900/90 backdrop-blur-md rounded-2xl shadow-sm border border-slate-100 dark:border-slate-800">
+        <div className="shrink-0 glassy-surface-card flex items-center justify-between mb-3 py-2 px-3 bg-[#F8FAFC]/90 dark:bg-slate-900/90 backdrop-blur-md rounded-2xl shadow-sm border border-slate-100 dark:border-slate-800">
           <button 
             onClick={() => {
               if (isAdmin && selectedDevocional) {
@@ -12339,7 +12340,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
           </button>
         </div>
 
-        <div className="space-y-6 overflow-y-auto scrollbar-hide px-1 pb-10">
+        <div className="flex-1 min-h-0 space-y-6 overflow-y-auto scrollbar-hide px-1 pb-4">
           {cpbSyncNotice && (
             <div className="glassy-surface-card rounded-2xl px-4 py-3 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-amber-800 dark:text-amber-200 text-xs font-bold flex items-center justify-between gap-3">
               <span>{cpbSyncNotice}</span>
@@ -12445,10 +12446,10 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
 
           {/* Devocionais Anteriores (desde 01/01 do ano) */}
           {(allPreviousItems.length > 0 || isLoadingCpbArchive) && (
-            <div className="space-y-4 pt-4">
+            <div ref={devotionalPreviousRef} className="space-y-4 pt-3">
               <div className="flex items-center justify-between px-2">
                 <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-[0.25em]">
-                  Anteriores ({allPreviousItems.length})
+                  Anteriores ({filteredPreviousItems.length}{cpbArchiveMonthFilter !== 'ALL' ? ` de ${allPreviousItems.length}` : ''})
                 </h4>
                 {isLoadingCpbArchive && (
                   <span className="inline-flex items-center gap-1.5 text-[10px] font-bold text-blue-500">
@@ -12458,9 +12459,9 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                 )}
               </div>
 
-              {/* Busca e Filtro por Mês */}
+              {/* Busca rápida */}
               {allPreviousItems.length > 5 && (
-                <div className="space-y-2.5 px-1">
+                <div className="px-1">
                   <div className="relative">
                     <Search size={15} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 z-10 pointer-events-none" />
                     <input
@@ -12480,36 +12481,6 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                       </button>
                     )}
                   </div>
-
-                  {availableMonths.length > 1 && (
-                    <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-hide pb-1">
-                      <button
-                        type="button"
-                        onClick={() => setCpbArchiveMonthFilter('ALL')}
-                        className={`shrink-0 px-3 py-1.5 rounded-full text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer ${
-                          cpbArchiveMonthFilter === 'ALL'
-                            ? 'glassy-gradient-card glass-tint-blue !bg-blue-600 text-white shadow-sm'
-                            : 'glassy-pill-chip bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/70 dark:border-slate-700'
-                        }`}
-                      >
-                        Todos
-                      </button>
-                      {availableMonths.map((monthKey) => (
-                        <button
-                          key={monthKey}
-                          type="button"
-                          onClick={() => setCpbArchiveMonthFilter(monthKey)}
-                          className={`shrink-0 px-3 py-1.5 rounded-full text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer ${
-                            cpbArchiveMonthFilter === monthKey
-                              ? 'glassy-gradient-card glass-tint-blue !bg-blue-600 text-white shadow-sm'
-                              : 'glassy-pill-chip bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/70 dark:border-slate-700'
-                          }`}
-                        >
-                          {monthNamesShort[monthKey]}
-                        </button>
-                      ))}
-                    </div>
-                  )}
                 </div>
               )}
 
@@ -12549,6 +12520,49 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
             </div>
           )}
         </div>
+
+        {/* Barra Fixa de Meses no Rodapé da Área Útil (Celular e PC) */}
+        {availableMonths.length > 1 && (
+          <div className="shrink-0 pt-2 pb-0.5">
+            <div className="glassy-surface-card rounded-2xl px-2.5 py-2 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border border-slate-200/70 dark:border-slate-700/70 shadow-sm flex items-center gap-1.5 overflow-x-auto scrollbar-hide">
+              <button
+                type="button"
+                onClick={() => {
+                  setCpbArchiveMonthFilter('ALL');
+                  requestAnimationFrame(() => {
+                    devotionalPreviousRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  });
+                }}
+                className={`shrink-0 px-3 py-1.5 rounded-full text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer ${
+                  cpbArchiveMonthFilter === 'ALL'
+                    ? 'glassy-gradient-card glass-tint-blue !bg-blue-600 text-white shadow-sm'
+                    : 'glassy-pill-chip bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/70 dark:border-slate-700'
+                }`}
+              >
+                Todos
+              </button>
+              {availableMonths.map((monthKey) => (
+                <button
+                  key={monthKey}
+                  type="button"
+                  onClick={() => {
+                    setCpbArchiveMonthFilter(monthKey);
+                    requestAnimationFrame(() => {
+                      devotionalPreviousRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    });
+                  }}
+                  className={`shrink-0 px-3 py-1.5 rounded-full text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer ${
+                    cpbArchiveMonthFilter === monthKey
+                      ? 'glassy-gradient-card glass-tint-blue !bg-blue-600 text-white shadow-sm'
+                      : 'glassy-pill-chip bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/70 dark:border-slate-700'
+                  }`}
+                >
+                  {monthNamesShort[monthKey]}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     );
   };
@@ -16102,6 +16116,8 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
         className={`flex-grow ${
           activeSubView === 'QUIZ' || activeSubView === 'PROFILE'
             ? 'overflow-hidden p-0 flex flex-col h-full min-h-0'
+            : activeSubView === 'BIBLE_DEVOTIONAL_VIEW'
+            ? 'overflow-hidden px-3.5 sm:px-5 md:px-8 lg:px-10 pt-1.5 pb-1 flex flex-col h-full min-h-0'
             : activeSubView === 'DESBRAVA_PLUS_PDF' || activeSubView === 'PDF_VIEWER' 
             ? 'overflow-y-auto scrollbar-hide p-0 md:px-6 md:pb-6 lg:px-10 lg:pb-8 flex flex-col h-full min-h-0' 
             : 'overflow-y-auto scrollbar-hide px-3.5 sm:px-5 md:px-8 lg:px-10 py-1.5 md:py-2'
