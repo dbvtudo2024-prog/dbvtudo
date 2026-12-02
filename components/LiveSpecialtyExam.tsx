@@ -20,6 +20,8 @@ import {
   resolveGeminiApiKey
 } from '../services/supabaseService';
 import { generateExamQuestionsWithAi, buildSmartFallbackQuestions } from '../services/examAiService';
+import { useOnlineStatus } from '../hooks/useOnlineStatus';
+import { requireOnlineOrWarn } from '../services/offlineService';
 import {
   NISTO_CREMOS_1_10_QUESTIONS,
   NISTO_CREMOS_11_20_QUESTIONS,
@@ -122,7 +124,8 @@ import {
   Smartphone,
   Globe,
   PanelLeftClose,
-  Camera
+  Camera,
+  WifiOff
 } from 'lucide-react';
 
 export interface LiveExamQuestion {
@@ -579,6 +582,7 @@ const LiveSpecialtyExam: React.FC<LiveSpecialtyExamProps> = ({
     return () => window.removeEventListener('resize', checkMobile);
   }, []);
 
+  const isOnline = useOnlineStatus();
   // Tela Inicial ao entrar pelo App (Celular e PC): "Criar Prova de Especialidade", "Criar Prova (Manual ou IA)" e "Escanear QR Code / Entrar em Sala"
   const [entryScreenConfirmed, setEntryScreenConfirmed] = useState<boolean>(() =>
     Boolean(isIsolatedStudentMode || initialPin || autoOpenQrScanner || preselectedSpecialty)
@@ -2681,6 +2685,14 @@ const LiveSpecialtyExam: React.FC<LiveSpecialtyExamProps> = ({
 
   // Gera questões com IA a partir de um Tema Livre digitado pelo instrutor
   const handleGenerateCustomThemeQuestions = async (customCountOverride?: number | React.MouseEvent) => {
+    if (
+      !requireOnlineOrWarn(
+        'Gerar Prova com IA',
+        'A geração de questões personalizadas por Inteligência Artificial precisa de conexão com a internet.'
+      )
+    ) {
+      return;
+    }
     const themeTitle = customExamTitle.trim();
     const extraDetails = customExamTopicDetails.trim();
     if (!themeTitle) {
@@ -3347,6 +3359,14 @@ REGRAS OBRIGATÓRIAS:
 
   // Cria a Sala da Prova com PIN de 6 dígitos único e QR Code (suporta Prova de Especialidade, Prova dos Livros e Prova Personalizada Manual/IA)
   const handleCreateLiveExamRoom = () => {
+    if (
+      !requireOnlineOrWarn(
+        'Abrir Sala de Prova Ao Vivo',
+        'A Prova Ao Vivo em tempo real (geração de PIN/QR Code, entrada dos alunos e monitoramento anti-cola) precisa de conexão com a internet.'
+      )
+    ) {
+      return;
+    }
     if (questions.length === 0) return;
     if (examCreationMode === 'SPECIALTY' && !selectedSpecialty) return;
     if (examCreationMode === 'BOOKS' && !selectedBookForExam) return;
@@ -3982,6 +4002,15 @@ REGRAS OBRIGATÓRIAS:
 
   // Conecta o Aluno à Sala pelo PIN (via Servidor + Supabase Realtime Dedicado + Supabase Storage)
   const handleStudentJoinRoom = async (overridePin?: string | React.MouseEvent) => {
+    if (
+      !requireOnlineOrWarn(
+        'Entrar na Prova Ao Vivo',
+        'Para conectar à sala da prova do instrutor e enviar suas respostas, é necessário estar conectado à internet.'
+      )
+    ) {
+      setStudentError('Você está sem internet. Conecte-se para entrar na sala da Prova Ao Vivo.');
+      return;
+    }
     const rawPin = typeof overridePin === 'string' ? overridePin : studentPinInput;
     const cleanPin = rawPin.replace(/\D/g, '').trim();
     if (cleanPin.length !== 6) {
@@ -5833,6 +5862,14 @@ REGRAS OBRIGATÓRIAS:
   ]);
 
   const handleRefreshHistoryEntryResult = async (entry: LiveExamStudentHistoryEntry) => {
+    if (
+      !requireOnlineOrWarn(
+        'Atualizar Resultado da Prova',
+        'Para buscar a nota liberada pelo instrutor na nuvem, conecte-se à internet.'
+      )
+    ) {
+      return;
+    }
     setIsRefreshingHistoryPin(entry.pin);
     try {
       const [apiRoom, cloudRoom] = await Promise.all([
@@ -7996,6 +8033,15 @@ REGRAS OBRIGATÓRIAS:
             </p>
           </div>
 
+          {!isOnline && (
+            <div className="p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/50 border border-amber-300 dark:border-amber-500/40 text-amber-800 dark:text-amber-200 text-xs font-bold flex items-center gap-2.5">
+              <WifiOff size={16} className="shrink-0 text-amber-600 dark:text-amber-400" />
+              <span>
+                Você está sem internet. A criação de salas e participação na Prova Ao Vivo exigem conexão ativa (apenas seu histórico já salvo continua acessível offline).
+              </span>
+            </div>
+          )}
+
           {entryPermissionNotice && (
             <div className="p-2.5 sm:p-3 rounded-2xl bg-red-50 dark:bg-red-500/20 glassy-pill-chip border border-red-200 dark:border-red-400/40 text-red-700 dark:text-red-200 text-xs font-bold text-center">
               {entryPermissionNotice}
@@ -8666,6 +8712,12 @@ REGRAS OBRIGATÓRIAS:
         onContextMenu={studentPhase === 'PLAYING' ? (e) => e.preventDefault() : undefined}
       >
         {renderQrScannerModal()}
+        {!isOnline && (
+          <div className="shrink-0 bg-amber-600 text-white px-4 py-2 text-[11px] font-bold flex items-center justify-center gap-2 text-center">
+            <WifiOff size={14} className="shrink-0" />
+            <span>Sem conexão com a internet. A Prova Ao Vivo precisa de internet para sincronizar.</span>
+          </div>
+        )}
         {/* Topbar da Área de Prova (Com recuo superior apenas quando em modo isolado tela cheia) */}
         <div
           className={`shrink-0 bg-white/95 dark:bg-slate-900/95 glassy-surface-card border-b border-slate-200 dark:border-slate-800 px-3.5 sm:px-5 ${
@@ -9693,6 +9745,14 @@ REGRAS OBRIGATÓRIAS:
     <div className="w-full max-w-6xl mx-auto space-y-2.5 pb-4 animate-fade-in">
       {renderQrScannerModal()}
       {renderAppliedExamModals()}
+      {!isOnline && (
+        <div className="p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-500/40 text-amber-800 dark:text-amber-200 text-xs font-bold flex items-center gap-2.5">
+          <WifiOff size={16} className="shrink-0 text-amber-600 dark:text-amber-400" />
+          <span>
+            Você está sem internet. A Prova Ao Vivo em tempo real (QR Code, monitoramento dos alunos e IA) requer conexão com a internet.
+          </span>
+        </div>
+      )}
       {/* Barra Superior Compacta + Alternador de Múltiplas Provas (Imagem 1) */}
       <div className="bg-white dark:bg-slate-900 glassy-surface-card rounded-[22px] p-4 sm:p-4.5 text-slate-900 dark:text-white shadow-sm border border-slate-200/80 dark:border-white/10 space-y-3 overflow-hidden">
         {/* Linha 1: Título da Sala Amplo e sem cortes (Imagem 1) */}

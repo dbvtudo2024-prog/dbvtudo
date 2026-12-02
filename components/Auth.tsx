@@ -4,6 +4,8 @@ import { Mail, Lock, User, Shield, MapPin, Briefcase, Phone, ChevronLeft, Eye, E
 import { ClubType, UserProfile } from '../types';
 import { supabase, supabaseQfpy, setActiveSupabaseProject, authenticateUserMultiProject, resetPasswordMultiProject, updateUserProfile, fetchFuncoes, DEFAULT_CARGOS, getCachedFuncoes, saveLocalFaixaSpecialties } from '../services/supabaseService';
 import { syncUserCloudDataNow } from '../services/userCloudSync';
+import { useOnlineStatus } from '../hooks/useOnlineStatus';
+import { requireOnlineOrWarn } from '../services/offlineService';
 
 interface AuthProps {
   onLoginSuccess: (isGuest?: boolean) => void;
@@ -59,6 +61,7 @@ const InputField = ({
 
 const Auth: React.FC<AuthProps> = ({ onLoginSuccess, view, onViewChange, navStyle = 'GLASSY' }) => {
   const isGlassy = navStyle === 'GLASSY';
+  const isOnline = useOnlineStatus();
   const [showPassword, setShowPassword] = useState(false);
   const [clubType, setClubType] = useState<ClubType>(ClubType.PATHFINDER);
   const [isLogoWobbling, setIsLogoWobbling] = useState(false);
@@ -139,6 +142,13 @@ const Auth: React.FC<AuthProps> = ({ onLoginSuccess, view, onViewChange, navStyl
 
     if (!cleanEmail || !cleanPassword || !formData.name.trim()) {
       setError("Preencha os campos obrigatórios.");
+      return;
+    }
+
+    if (!isOnline) {
+      const msg = "Você está sem internet. Conecte-se para criar uma conta, ou entre sem login para usar o app offline.";
+      setError(msg);
+      requireOnlineOrWarn('Criar Nova Conta', msg, 'Na tela Entrar você pode tocar em "Entrar sem login" para navegar offline.');
       return;
     }
 
@@ -393,6 +403,12 @@ const Auth: React.FC<AuthProps> = ({ onLoginSuccess, view, onViewChange, navStyl
       setResetMessage(null);
       return;
     }
+    if (!isOnline) {
+      const msg = "Você está sem internet. Conecte-se ao Wi-Fi ou dados móveis para redefinir sua senha.";
+      setError(msg);
+      requireOnlineOrWarn('Redefinir Senha', msg);
+      return;
+    }
     setIsLoading(true);
     setError(null);
     setResetMessage(null);
@@ -413,6 +429,13 @@ const Auth: React.FC<AuthProps> = ({ onLoginSuccess, view, onViewChange, navStyl
 
     if (!cleanEmail || !rawPassword) {
       setError("Preencha e-mail e senha.");
+      return;
+    }
+
+    if (!isOnline) {
+      const msg = "Você está sem internet. Conecte-se para fazer login com sua conta, ou toque em 'Entrar sem login' para usar os recursos offline.";
+      setError(msg);
+      requireOnlineOrWarn('Entrar na Conta', msg, 'Você pode acessar Bíblia, Especialidades, Classes e Devocionais salvos tocando em "Entrar sem login".');
       return;
     }
 
@@ -619,6 +642,12 @@ const Auth: React.FC<AuthProps> = ({ onLoginSuccess, view, onViewChange, navStyl
           <span>{isLoading ? 'Entrando...' : 'Entrar no Clube'}</span>
         </button>
 
+        {!isOnline && (
+          <div className="bg-amber-500/15 border border-amber-500/30 text-amber-800 dark:text-amber-300 px-3 py-2 rounded-xl text-[11px] font-bold text-center">
+            Sem internet: use "Entrar sem login" abaixo para acessar o app offline.
+          </div>
+        )}
+
         <button 
           type="button"
           onClick={() => onLoginSuccess(true)}
@@ -629,7 +658,7 @@ const Auth: React.FC<AuthProps> = ({ onLoginSuccess, view, onViewChange, navStyl
           }`}
         >
           <UserCircle size={16} />
-          <span>Entrar sem login</span>
+          <span>Entrar sem login (Offline)</span>
         </button>
       </div>
 

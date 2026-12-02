@@ -65,12 +65,14 @@ import UnitCornerCamping from './UnitCornerCamping';
 import FieldManualTools from './FieldManualTools';
 import { DESBRAVA_MAIS_OFFICIAL_MATERIALS, DESBRAVA_MAIS_CHECKLIST } from '../services/desbravaMaisOfficialData';
 import { RETIRED_CATEGORY_ID, RETIRED_CATEGORY_NAME, DISCONTINUED_SPECIALTIES, isDiscontinuedSpecialty } from '../services/discontinuedSpecialties';
+import { useOnlineStatus } from '../hooks/useOnlineStatus';
+import { requireOnlineOrWarn, notifyOfflineFeature, isAppOnline } from '../services/offlineService';
 import { 
   Shield, Award, User, Layers, Sparkles, Home as HomeIcon, Search,
   ChevronRight, ChevronLeft, ChevronDown, ChevronUp, ListChecks, Info, Book, Settings, Zap, Music, Flag, Shirt, Globe, Key, FileText, Library, CreditCard, MapPin, Video, Folder, BookOpen, Heart, ArrowUp, ArrowDown,
   Trash2, Plus, Save, Share2, Calendar, X, Image as ImageIcon, Download, ArrowLeft, ExternalLink, Filter, Edit2, Edit3, Check,
   AlignLeft, AlignCenter, AlignRight, ZoomIn, ZoomOut, Minus, Trophy, Crown, PanelLeftClose, PanelLeftOpen, Menu, Presentation, RefreshCw, ClipboardCheck, Tent, Compass, Radio, HeartPulse, CheckCircle2, History, Palette, Play, QrCode, Maximize2, Minimize2,
-  FileDown, Loader2, ArrowDownAZ, ArrowDown01
+  FileDown, Loader2, ArrowDownAZ, ArrowDown01, WifiOff
 } from 'lucide-react';
 
 
@@ -2104,6 +2106,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
   onSubViewChange, 
   onClearSubView 
 }) => {
+  const isOnline = useOnlineStatus();
   const isGlassyNav = navStyle !== 'CLASSIC';
   const [activeSubView, setActiveSubView] = useState<SubViewType>(initialSubView || 'MAIN');
   const preSpecialSubViewRef = useRef<SubViewType>('MAIN');
@@ -2302,6 +2305,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
   const [isFloatingMenuOpenInNewArea, setIsFloatingMenuOpenInNewArea] = useState<boolean>(false);
 
   const handleManualCheckUpdate = async () => {
+    if (!requireOnlineOrWarn('Verificar Atualizações', 'A verificação de novas versões do aplicativo exige conexão com a internet.')) return;
     setIsCheckingUpdate(true);
     setUpdateCheckMessage(null);
     try {
@@ -2361,6 +2365,12 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
   const [selectedDevocional, setSelectedDevocional] = useState<Devocional | null>(null);
 
   const syncCpbArchive = useCallback(async (forceRefresh = false) => {
+    if (!isAppOnline()) {
+      if (forceRefresh) {
+        notifyOfflineFeature('Sincronizar Meditações CPB', 'Atualizar o acervo de meditações do Mais CPB requer conexão com a internet.');
+      }
+      return;
+    }
     setIsLoadingCpbArchive(true);
     try {
       const items = await fetchCpbDevotionalArchive(forceRefresh);
@@ -2376,6 +2386,13 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
     const todayIso = getTodayBrazilDateIso();
     const alreadyHasToday = currentList.some((d) => (d.agendado_para || '').startsWith(todayIso));
     if (alreadyHasToday && !forceRefresh) return;
+
+    if (!isAppOnline()) {
+      if (forceRefresh) {
+        notifyOfflineFeature('Sincronizar Meditação de Hoje', 'Buscar a Meditação Jovem de hoje no portal Mais CPB exige conexão com a internet.');
+      }
+      return;
+    }
 
     setIsSyncingCpbDevotional(true);
     try {
@@ -2430,6 +2447,16 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
       return;
     }
     if (!entry) return;
+
+    if (!isAppOnline()) {
+      notifyOfflineFeature(
+        'Meditação Anterior (CPB)',
+        'Esta meditação anterior ainda não foi salva neste dispositivo.',
+        'Conecte-se à internet para lê-la ou vá em Ajustes > Modo Offline para baixar todo o conteúdo.'
+      );
+      setCpbSyncNotice('Você está sem internet. Conecte-se para abrir esta meditação ou baixe o acervo em Ajustes > Modo Offline.');
+      return;
+    }
 
     setLoadingCpbDateIso(entry.dateIso);
     setCpbSyncNotice(null);
@@ -4911,6 +4938,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
 
   const handleGeneratePptx = async () => {
     if (!selectedSpecialty || isGeneratingPptx) return;
+    if (!requireOnlineOrWarn('Gerar Slides Didáticos com IA (.pptx)', 'A criação automática das respostas didáticas nos slides utiliza Inteligência Artificial e requer conexão com a internet.')) return;
     setIsGeneratingPptx(true);
     setPptxError(null);
     setPptxProgressMsg('Iniciando...');
@@ -5201,6 +5229,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
 
   const handlePreviewExamQuestions = async () => {
     if (!selectedSpecialty || isGeneratingExam) return;
+    if (!requireOnlineOrWarn('Elaborar Prova com IA', 'A criação automática de questões e gabarito oficial utiliza Inteligência Artificial e exige conexão com a internet.')) return;
     setIsGeneratingExam(true);
     setExamError(null);
     setExamProgressMsg('Elaborando questões e gabarito oficial...');
@@ -5236,6 +5265,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
 
   const handleGenerateExamPdf = async () => {
     if (!selectedSpecialty || isGeneratingExam) return;
+    if (!requireOnlineOrWarn('Gerar Prova + Gabarito com IA', 'A geração da prova e gabarito com Inteligência Artificial requer conexão com a internet.')) return;
     setIsGeneratingExam(true);
     setExamError(null);
     setExamProgressMsg('Iniciando elaboração da prova...');
@@ -5678,6 +5708,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
 
   const handleGenerateSpecialtyPdf = async (mode: 'QUESTIONS_ONLY' | 'ANSWERED' = specialtyPdfMode) => {
     if (!selectedSpecialty || isGeneratingPDF) return;
+    if (mode === 'ANSWERED' && !requireOnlineOrWarn('PDF com Respostas Explicativas (IA)', 'Gerar as respostas explicativas completas com Inteligência Artificial requer conexão com a internet.', 'No modo offline, utilize a opção "Apenas Questões", que funciona 100% sem internet.')) return;
     setIsGeneratingPDF(true);
     setSpecialtyPdfProgress(mode === 'ANSWERED' ? 'Consultando respostas explicativas oficiais...' : 'Formatando documento PDF...');
 
@@ -7141,6 +7172,11 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                   href={RUD_CREDITS.urlWikiUniforme}
                   target="_blank"
                   rel="noopener noreferrer"
+                  onClick={(e) => {
+                    if (!requireOnlineOrWarn('Wiki MDA (RUD)', 'Abrir páginas externas da Wiki MDA exige conexão com a internet.')) {
+                      e.preventDefault();
+                    }
+                  }}
                   className="px-3.5 py-2 rounded-xl bg-white dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 border border-slate-200 dark:border-slate-700 text-[10px] font-black uppercase tracking-wider inline-flex items-center gap-1.5 shadow-2xs transition-all active:scale-95"
                 >
                   <ExternalLink size={12} />
@@ -7202,6 +7238,11 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                   href={wikiUrl}
                   target="_blank"
                   rel="noopener noreferrer"
+                  onClick={(e) => {
+                    if (!requireOnlineOrWarn('Wiki MDA (RUD)', 'Abrir páginas externas da Wiki MDA exige conexão com a internet.')) {
+                      e.preventDefault();
+                    }
+                  }}
                   className="px-3.5 py-2 rounded-xl bg-white dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 border border-slate-200 dark:border-slate-700 text-[10px] font-black uppercase tracking-wider inline-flex items-center gap-1.5 shadow-2xs transition-all active:scale-95"
                 >
                   <ExternalLink size={12} />
@@ -7437,7 +7478,19 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
   const renderPdfViewer = () => (
     <div className="animate-slide-in h-full flex flex-col flex-grow w-full bg-slate-100 dark:bg-slate-950 md:rounded-3xl overflow-hidden md:border md:border-slate-200/80 md:dark:border-slate-800 md:shadow-md">
       <div className="flex-grow flex flex-col relative h-full min-h-[500px]">
-        {selectedPdfUrl ? (
+        {!isOnline ? (
+          <div className="flex flex-col items-center justify-center h-full text-center p-6 space-y-3 bg-white dark:bg-slate-900">
+            <div className="w-16 h-16 rounded-2xl bg-amber-50 dark:bg-amber-950/40 text-amber-500 flex items-center justify-center">
+              <WifiOff size={32} />
+            </div>
+            <h4 className="font-black text-slate-800 dark:text-white text-base uppercase tracking-tight">
+              Documento Online Requer Internet
+            </h4>
+            <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm leading-relaxed">
+              O visualizador de PDFs e livros hospedados na nuvem ({pdfTitle || 'Documento'}) precisa de conexão com a internet para carregar as páginas.
+            </p>
+          </div>
+        ) : selectedPdfUrl ? (
           <>
             {/* Bloqueia e oculta o botão flutuante de abrir em outra janela do Google Drive no canto superior direito */}
             <div 
@@ -7827,6 +7880,11 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                             href="https://downloads.adventistas.org/pt/aventureiros/logomarcas/logos-aberto-aventureiros/"
                             target="_blank"
                             rel="noopener noreferrer"
+                            onClick={(e) => {
+                              if (!requireOnlineOrWarn('Pacote .CDR Aventureiros (IASD)', 'O download de pacotes externos do Portal Adventistas exige conexão com a internet.')) {
+                                e.preventDefault();
+                              }
+                            }}
                             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black uppercase tracking-wider shadow-sm transition-all active:scale-95 cursor-pointer"
                           >
                             <Download size={15} />
@@ -7837,6 +7895,11 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                             href="https://downloads.adventistas.org/pt/desbravadores/logomarcas/logos-abertos-desbravadores/"
                             target="_blank"
                             rel="noopener noreferrer"
+                            onClick={(e) => {
+                              if (!requireOnlineOrWarn('Pacote .CDR Desbravadores (IASD)', 'O download de pacotes externos do Portal Adventistas exige conexão com a internet.')) {
+                                e.preventDefault();
+                              }
+                            }}
                             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-black uppercase tracking-wider shadow-sm transition-all active:scale-95 cursor-pointer"
                           >
                             <Download size={15} />
@@ -7916,6 +7979,11 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                                     href={emb.directCdrUrl}
                                     target="_blank"
                                     rel="noopener noreferrer"
+                                    onClick={(e) => {
+                                      if (!requireOnlineOrWarn('Download de Arquivo .CDR', 'Baixar o arquivo .CDR diretamente do servidor exige conexão com a internet.')) {
+                                        e.preventDefault();
+                                      }
+                                    }}
                                     className="py-2 px-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[10.5px] font-black uppercase tracking-wider flex items-center gap-1 shadow-2xs transition-all active:scale-95"
                                     title="Baixar arquivo nativo .CDR"
                                   >
@@ -7929,6 +7997,11 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                                 href={emb.corelPortalUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
+                                onClick={(e) => {
+                                  if (!requireOnlineOrWarn('Portal Adventistas (DSA)', 'Abrir o portal oficial Adventistas.org exige conexão com a internet.')) {
+                                    e.preventDefault();
+                                  }
+                                }}
                                 className="py-2 px-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 text-[10.5px] font-bold flex items-center gap-1 transition-colors"
                                 title="Abrir página oficial no Portal Adventistas.org (DSA)"
                               >
@@ -8146,8 +8219,10 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                             lastViewedFormIdRef.current = form.id;
                             lastViewedFormCategoryRef.current = cat.id;
                             if (isExternalPortalOrCdr) {
+                              if (!requireOnlineOrWarn('Abrir Arquivo Externo', 'Este formulário ou material externo exige conexão com a internet.')) return;
                               window.open(form.link, '_blank', 'noopener,noreferrer');
                             } else {
+                              if (!requireOnlineOrWarn('Abrir Documento / Formulário', 'Visualizar este PDF ou ficha hospedada na nuvem exige conexão com a internet.')) return;
                               setPdfTitle(displayTitle);
                               setSelectedPdfUrl(formatDriveUrl(form.link));
                               setSelectedPdfThumbnail(null);
@@ -8161,8 +8236,10 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                               lastViewedFormIdRef.current = form.id;
                               lastViewedFormCategoryRef.current = cat.id;
                               if (isExternalPortalOrCdr) {
+                                if (!requireOnlineOrWarn('Abrir Arquivo Externo', 'Este formulário ou material externo exige conexão com a internet.')) return;
                                 window.open(form.link, '_blank', 'noopener,noreferrer');
                               } else {
+                                if (!requireOnlineOrWarn('Abrir Documento / Formulário', 'Visualizar este PDF ou ficha hospedada na nuvem exige conexão com a internet.')) return;
                                 setPdfTitle(displayTitle);
                                 setSelectedPdfUrl(formatDriveUrl(form.link));
                                 setSelectedPdfThumbnail(null);
@@ -8199,7 +8276,12 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                               href={form.link}
                               target="_blank"
                               rel="noopener noreferrer"
-                              onClick={(e) => e.stopPropagation()}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                if (!requireOnlineOrWarn('Baixar Formulário / Material', 'O download de documentos externos requer conexão com a internet.')) {
+                                  e.preventDefault();
+                                }
+                              }}
                               className="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 text-[10px] font-black uppercase tracking-wider flex items-center gap-1 transition-colors"
                               title="Baixar Arquivo"
                             >
@@ -9534,20 +9616,36 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
     return (
       <div className="animate-slide-in h-full flex flex-col flex-grow w-full bg-slate-100 dark:bg-slate-950 md:rounded-3xl overflow-hidden md:border md:border-slate-200/80 md:dark:border-slate-800 md:shadow-md">
         <div className="flex-grow flex flex-col relative h-full min-h-[500px]">
-          {/* Bloqueia e oculta o botão flutuante de abrir em outra janela do Google Drive no canto superior direito */}
-          <div 
-            className="absolute top-2 right-2 w-12 h-12 z-20 bg-slate-900/95 dark:bg-slate-900 rounded-xl flex items-center justify-center text-white/80 shadow-md select-none pointer-events-auto"
-            title={selectedDesbravaPlusItem.Nome || 'Leitura no App'}
-          >
-            <BookOpen size={18} />
-          </div>
-          <iframe 
-            src={formattedUrl} 
-            className="w-full h-full border-none flex-grow bg-slate-50 dark:bg-slate-900"
-            title={selectedDesbravaPlusItem.Nome}
-            allow="autoplay"
-            sandbox="allow-scripts allow-same-origin"
-          />
+          {!isOnline ? (
+            <div className="flex flex-col items-center justify-center h-full text-center p-6 space-y-3 bg-white dark:bg-slate-900">
+              <div className="w-16 h-16 rounded-2xl bg-amber-50 dark:bg-amber-950/40 text-amber-500 flex items-center justify-center">
+                <WifiOff size={32} />
+              </div>
+              <h4 className="font-black text-slate-800 dark:text-white text-base uppercase tracking-tight">
+                Documento Online Requer Internet
+              </h4>
+              <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm leading-relaxed">
+                O material "{selectedDesbravaPlusItem.Nome}" está hospedado em PDF externo e exige conexão com a internet para ser visualizado.
+              </p>
+            </div>
+          ) : (
+            <>
+              {/* Bloqueia e oculta o botão flutuante de abrir em outra janela do Google Drive no canto superior direito */}
+              <div 
+                className="absolute top-2 right-2 w-12 h-12 z-20 bg-slate-900/95 dark:bg-slate-900 rounded-xl flex items-center justify-center text-white/80 shadow-md select-none pointer-events-auto"
+                title={selectedDesbravaPlusItem.Nome || 'Leitura no App'}
+              >
+                <BookOpen size={18} />
+              </div>
+              <iframe 
+                src={formattedUrl} 
+                className="w-full h-full border-none flex-grow bg-slate-50 dark:bg-slate-900"
+                title={selectedDesbravaPlusItem.Nome}
+                allow="autoplay"
+                sandbox="allow-scripts allow-same-origin"
+              />
+            </>
+          )}
         </div>
       </div>
     );
@@ -10051,14 +10149,22 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
           ) : bibleVerses.length === 0 ? (
             <div className="glassy-surface-card bg-white dark:bg-slate-800 rounded-[28px] p-8 text-center border border-slate-100 dark:border-slate-700 shadow-sm space-y-4">
               <div className="w-14 h-14 bg-amber-50 dark:bg-amber-950/40 text-amber-500 rounded-2xl flex items-center justify-center mx-auto shadow-inner">
-                <BookOpen size={28} />
+                {!isOnline ? <WifiOff size={28} /> : <BookOpen size={28} />}
               </div>
               <div>
                 <h4 className="font-black text-slate-800 dark:text-white text-base">
-                  Nenhum versículo exibido
+                  {!isOnline ? 'Capítulo ainda não baixado offline' : 'Nenhum versículo exibido'}
                 </h4>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-sm mx-auto leading-relaxed">
-                  Não foi possível obter os versículos de <strong>{selectedBibleBook.book_name} {selectedBibleChapter}</strong> no momento.
+                  {!isOnline ? (
+                    <>
+                      Você está sem internet e <strong>{selectedBibleBook.book_name} {selectedBibleChapter}</strong> ainda não foi baixado no aparelho. Vá em <strong>Ajustes &gt; Modo Offline</strong> quando tiver internet e toque em <strong>Baixar Tudo para Offline</strong> para ler toda a Bíblia sem conexão.
+                    </>
+                  ) : (
+                    <>
+                      Não foi possível obter os versículos de <strong>{selectedBibleBook.book_name} {selectedBibleChapter}</strong> no momento.
+                    </>
+                  )}
                 </p>
               </div>
               <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
@@ -10217,11 +10323,18 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
               <div className="w-8 h-8 border-3 border-slate-100 dark:border-slate-700 border-t-blue-500 rounded-full animate-spin"></div>
             </div>
           ) : bibleDictionary.length === 0 ? (
-            <div className="glassy-surface-card bg-white dark:bg-slate-800 rounded-[32px] p-12 text-center border border-slate-100 dark:border-slate-700 shadow-sm">
-              <div className="w-16 h-16 bg-slate-50 dark:bg-slate-700 rounded-full flex items-center justify-center text-slate-300 dark:text-slate-500 mx-auto mb-4">
-                <Search size={32} />
+            <div className="glassy-surface-card bg-white dark:bg-slate-800 rounded-[32px] p-12 text-center border border-slate-100 dark:border-slate-700 shadow-sm space-y-2">
+              <div className="w-16 h-16 bg-slate-50 dark:bg-slate-700 rounded-full flex items-center justify-center text-slate-300 dark:text-slate-500 mx-auto mb-2">
+                {!isOnline ? <WifiOff size={32} className="text-amber-500" /> : <Search size={32} />}
               </div>
-              <p className="text-slate-400 font-bold text-sm">Nenhum termo encontrado.</p>
+              <p className="text-slate-700 dark:text-slate-200 font-black text-sm">
+                {!isOnline ? 'Dicionário ainda não baixado para uso offline.' : 'Nenhum termo encontrado.'}
+              </p>
+              {!isOnline && (
+                <p className="text-xs text-slate-500 dark:text-slate-400 max-w-xs mx-auto leading-relaxed">
+                  Conecte-se à internet e acesse Ajustes &gt; Modo Offline para baixar o dicionário completo no aparelho.
+                </p>
+              )}
             </div>
           ) : (
             <div className="space-y-4">
@@ -10809,7 +10922,19 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
         <div className="w-10"></div>
       </div>
       <div className="flex-grow w-full h-full overflow-hidden">
-        {selectedWebUrl ? (
+        {!isOnline ? (
+          <div className="flex flex-col items-center justify-center h-full text-center p-6 space-y-3">
+            <div className="w-16 h-16 rounded-2xl bg-amber-50 dark:bg-amber-950/40 text-amber-500 flex items-center justify-center">
+              <WifiOff size={32} />
+            </div>
+            <h4 className="font-black text-slate-800 dark:text-white text-base uppercase tracking-tight">
+              Página Externa Requer Internet
+            </h4>
+            <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm leading-relaxed">
+              O acesso a sites externos ({webTitle || 'Web'}) precisa de conexão ativa com a internet para carregar.
+            </p>
+          </div>
+        ) : selectedWebUrl ? (
           <iframe 
             src={selectedWebUrl} 
             className="w-full h-full border-none"
@@ -12054,6 +12179,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
     };
 
     const handleImportCpbTodayToForm = async () => {
+      if (!requireOnlineOrWarn('Importar Meditação do Dia (CPB)', 'Buscar a Meditação Jovem de hoje no portal Mais CPB exige conexão com a internet.')) return;
       setIsSyncingCpbDevotional(true);
       setCpbSyncNotice(null);
       try {
@@ -12398,6 +12524,11 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                   href={currentDev.link} 
                   target="_blank" 
                   rel="noopener noreferrer"
+                  onClick={(e) => {
+                    if (!requireOnlineOrWarn(isVideoLink ? 'Assistir Vídeo do Devocional' : 'Portal Mais CPB', 'Abrir links externos ou vídeos online exige conexão com a internet.')) {
+                      e.preventDefault();
+                    }
+                  }}
                   className="glassy-gradient-card glass-tint-blue overflow-hidden w-full py-5 bg-blue-600 text-white rounded-[24px] font-black uppercase tracking-widest text-[11px] flex items-center justify-center space-x-3 shadow-xl dark:shadow-none active:scale-[0.98] transition-all group"
                 >
                   {isVideoLink ? (
@@ -12948,7 +13079,19 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
       <div className="animate-slide-in space-y-6 pt-3 pb-28">
         <div className="bg-white dark:bg-slate-900 rounded-3xl overflow-hidden shadow-lg border border-slate-100 dark:border-slate-800">
           <div className="aspect-video bg-black">
-            {videoId ? (
+            {!isOnline ? (
+              <div className="w-full h-full flex items-center justify-center text-white flex-col space-y-2.5 p-6 text-center bg-slate-900">
+                <div className="w-12 h-12 rounded-2xl bg-amber-500/20 text-amber-400 flex items-center justify-center">
+                  <WifiOff size={26} />
+                </div>
+                <p className="text-xs sm:text-sm font-black uppercase tracking-wider text-white">
+                  Vídeo do YouTube Requer Internet
+                </p>
+                <p className="text-[11px] text-slate-300 max-w-xs leading-relaxed">
+                  Os vídeos precisam de conexão ativa com a internet para serem reproduzidos.
+                </p>
+              </div>
+            ) : videoId ? (
               <iframe 
                 width="100%" 
                 height="100%" 
@@ -12963,7 +13106,10 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                 <Video size={48} className="opacity-20" />
                 <p className="text-xs font-bold uppercase tracking-widest opacity-50">Link inválido ou não suportado</p>
                 <button 
-                  onClick={() => window.open(selectedVideo.link, '_blank')}
+                  onClick={() => {
+                    if (!requireOnlineOrWarn('Abrir no YouTube', 'Assistir vídeos no YouTube exige conexão com a internet.')) return;
+                    window.open(selectedVideo.link, '_blank');
+                  }}
                   className="bg-white/10 px-6 py-2 rounded-full text-[10px] font-black uppercase tracking-widest hover:bg-white/20 transition-all"
                 >
                   Abrir no YouTube
@@ -12998,6 +13144,11 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                 href={selectedVideo.link}
                 target="_blank"
                 rel="noopener noreferrer"
+                onClick={(e) => {
+                  if (!requireOnlineOrWarn('Abrir Vídeo no YouTube', 'Assistir vídeos no YouTube exige conexão com a internet.')) {
+                    e.preventDefault();
+                  }
+                }}
                 className="px-3.5 py-2 rounded-full bg-red-600 hover:bg-red-700 text-white text-[10px] font-black uppercase tracking-wider flex items-center gap-1.5 shadow-sm transition-colors shrink-0"
               >
                 <Play size={12} fill="currentColor" />
@@ -13853,7 +14004,10 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
       ].map((item, i) => (
         <button 
           key={i}
-          onClick={() => window.open(item.url, '_blank')}
+          onClick={() => {
+            if (!requireOnlineOrWarn(`Acessar ${item.label}`, 'Este sistema web externo do clube requer conexão ativa com a internet.')) return;
+            window.open(item.url, '_blank');
+          }}
           className="glassy-surface-card w-full bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-[28px] p-5 flex items-center space-x-5 shadow-sm active:scale-[0.98] transition-all group"
         >
           <div className={`w-14 h-14 ${item.color} rounded-2xl flex items-center justify-center text-white shadow-lg group-hover:scale-110 transition-transform`}>

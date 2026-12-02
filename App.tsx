@@ -7,10 +7,20 @@ import LiveSpecialtyExam from './components/LiveSpecialtyExam';
 import Auth from './components/Auth';
 import Profile, { CompletedSidebarState } from './components/Profile';
 import UpdateNotification from './components/UpdateNotification';
-import { Settings, X, ChevronLeft, ChevronRight, Search, Moon, Sun, Bell, BellOff, LogOut, LogIn, Sparkles, History, CheckCircle2, RefreshCw, Layers, PanelLeft, Palette, Check } from 'lucide-react';
+import { Settings, X, ChevronLeft, ChevronRight, Search, Moon, Sun, Bell, BellOff, LogOut, LogIn, Sparkles, History, CheckCircle2, RefreshCw, Layers, PanelLeft, Palette, Check, WifiOff, Wifi, Download, Trash2, HardDrive } from 'lucide-react';
 import { APP_VERSION, APP_BUILD_DATE, VERSION_HISTORY } from './versionConfig';
 import ReportErrorModal from './components/ReportErrorModal';
-
+import OfflineNotice from './components/OfflineNotice';
+import PWAInstallButton from './components/PWAInstallButton';
+import { useOnlineStatus } from './hooks/useOnlineStatus';
+import {
+  getOfflineSyncStatus,
+  downloadAllOfflinePack,
+  clearOfflinePack,
+  requireOnlineOrWarn,
+  OfflineSyncStatus,
+  OfflineDownloadProgress
+} from './services/offlineService';
 
 import { PROFILE_KEY } from './constants';
 import { supabase, checkSupabaseHealth, getSupabaseStatus } from './services/supabaseService';
@@ -541,6 +551,84 @@ const App: React.FC = () => {
   }, [currentView]);
 
 
+  const isOnline = useOnlineStatus();
+  const [offlineStatus, setOfflineStatus] = useState<OfflineSyncStatus | null>(null);
+  const [isDownloadingOffline, setIsDownloadingOffline] = useState(false);
+  const [offlineProgress, setOfflineProgress] = useState<OfflineDownloadProgress | null>(null);
+  const [offlineMessage, setOfflineMessage] = useState<string | null>(null);
+  const offlineAbortRef = React.useRef<AbortController | null>(null);
+
+  const refreshOfflineStatus = React.useCallback(async () => {
+    try {
+      const st = await getOfflineSyncStatus();
+      setOfflineStatus(st);
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    refreshOfflineStatus();
+    const handler = () => { refreshOfflineStatus(); };
+    window.addEventListener('dbv_offline_pack_updated', handler);
+    return () => window.removeEventListener('dbv_offline_pack_updated', handler);
+  }, [refreshOfflineStatus]);
+
+  const handleDownloadOfflinePack = async () => {
+    if (isDownloadingOffline) return;
+    if (
+      !requireOnlineOrWarn(
+        'Baixar Pacote Offline Completo',
+        'Para baixar a Bíblia Sagrada, Especialidades, Dicionário, Devocionais e Imagens no aparelho, conecte-se à internet.',
+        'Após baixar uma vez, você poderá acessar todo o conteúdo sem internet.'
+      )
+    ) {
+      return;
+    }
+
+    const controller = new AbortController();
+    offlineAbortRef.current = controller;
+    setIsDownloadingOffline(true);
+    setOfflineMessage(null);
+    setOfflineProgress({
+      phase: 'init',
+      label: 'Preparando download completo...',
+      percent: 1
+    });
+
+    try {
+      const finalStatus = await downloadAllOfflinePack(
+        (prog) => setOfflineProgress(prog),
+        controller.signal
+      );
+      setOfflineStatus(finalStatus);
+      setOfflineMessage(
+        `Tudo salvo para uso offline! (${finalStatus.bibleChaptersCount} capítulos bíblicos, ${finalStatus.specialtiesDbvCount + finalStatus.specialtiesAvtCount} especialidades, ${finalStatus.dictionaryCount} termos do dicionário e ${finalStatus.cachedImagesCount} imagens).`
+      );
+    } catch (err: any) {
+      if (err?.message?.includes('cancelado')) {
+        setOfflineMessage('Download cancelado. Os dados já salvos foram mantidos.');
+      } else {
+        setOfflineMessage(err?.message || 'Não foi possível concluir o download offline agora.');
+      }
+      refreshOfflineStatus();
+    } finally {
+      setIsDownloadingOffline(false);
+      offlineAbortRef.current = null;
+    }
+  };
+
+  const handleCancelOfflineDownload = () => {
+    try {
+      offlineAbortRef.current?.abort();
+    } catch {}
+  };
+
+  const handleClearOfflinePack = async () => {
+    await clearOfflinePack();
+    await refreshOfflineStatus();
+    setOfflineProgress(null);
+    setOfflineMessage('Dados offline removidos deste dispositivo.');
+  };
+
   const isUserLoggedIn = React.useMemo(() => {
     if (isGuest) return false;
     try {
@@ -564,6 +652,14 @@ const App: React.FC = () => {
   };
 
   const handleManualCheckUpdate = async () => {
+    if (
+      !requireOnlineOrWarn(
+        'Verificar Atualizações',
+        'A verificação de novas versões do aplicativo precisa de conexão com a internet.'
+      )
+    ) {
+      return;
+    }
     setIsCheckingUpdate(true);
     setUpdateCheckMessage(null);
     try {
@@ -1385,6 +1481,149 @@ const App: React.FC = () => {
         </div>
       </button>
 
+      {/* Botão Instalar App (PWA) */}
+      <PWAInstallButton variant="card" />
+
+      {/* Painel Modo Offline (Baixar Tudo para Uso Sem Internet) */}
+      <div className="glassy-surface-card rounded-2xl border p-4 transition-all space-y-3 bg-slate-50 dark:bg-slate-800/70 border-slate-200/80 dark:border-slate-700/80">
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex items-center space-x-3 min-w-0">
+            <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+              isOnline
+                ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400'
+                : 'bg-amber-100 dark:bg-amber-500/20 text-amber-600 dark:text-amber-400'
+            }`}>
+              {isOnline ? <HardDrive size={18} /> : <WifiOff size={18} />}
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-sm font-bold text-slate-800 dark:text-slate-100">
+                  Modo Offline (Sem Internet)
+                </span>
+                <span className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider inline-flex items-center gap-1 ${
+                  isOnline
+                    ? 'bg-emerald-100 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800'
+                    : 'bg-amber-100 dark:bg-amber-950/80 text-amber-700 dark:text-amber-300 border border-amber-300 dark:border-amber-800'
+                }`}>
+                  {isOnline ? <Wifi size={9} /> : <WifiOff size={9} />}
+                  {isOnline ? 'Online' : 'Offline'}
+                </span>
+              </div>
+              <span className="text-[11px] text-slate-500 dark:text-slate-400 block leading-snug mt-0.5">
+                Salve a Bíblia, Especialidades, Classes, Manuais, Dicionário, Devocionais e Imagens no dispositivo
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Grade de Status dos Dados Salvos */}
+        {offlineStatus && (
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+            <div className="p-2 rounded-xl bg-white dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-700/70">
+              <span className="block text-xs font-black text-slate-800 dark:text-white tabular-nums">
+                {offlineStatus.bibleChaptersCount} / 1189
+              </span>
+              <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                Capítulos Bíblia
+              </span>
+            </div>
+            <div className="p-2 rounded-xl bg-white dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-700/70">
+              <span className="block text-xs font-black text-slate-800 dark:text-white tabular-nums">
+                {offlineStatus.specialtiesDbvCount + offlineStatus.specialtiesAvtCount}
+              </span>
+              <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                Especialidades
+              </span>
+            </div>
+            <div className="p-2 rounded-xl bg-white dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-700/70">
+              <span className="block text-xs font-black text-slate-800 dark:text-white tabular-nums">
+                {offlineStatus.dictionaryCount} / {offlineStatus.cpbDevotionalsCount}
+              </span>
+              <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                Dicion. / Devoc.
+              </span>
+            </div>
+            <div className="p-2 rounded-xl bg-white dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-700/70">
+              <span className="block text-xs font-black text-slate-800 dark:text-white tabular-nums">
+                {offlineStatus.cachedImagesCount}
+              </span>
+              <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                Imagens Salvas
+              </span>
+            </div>
+          </div>
+        )}
+
+        {/* Progresso do Download */}
+        {isDownloadingOffline && offlineProgress && (
+          <div className="p-3 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200/80 dark:border-blue-800/60 space-y-1.5">
+            <div className="flex items-center justify-between text-[11px] font-bold text-blue-900 dark:text-blue-200 gap-2">
+              <span className="truncate">{offlineProgress.label}</span>
+              <span className="shrink-0 tabular-nums">{offlineProgress.percent}%</span>
+            </div>
+            <div className="w-full h-2 rounded-full bg-blue-200/80 dark:bg-blue-900/60 overflow-hidden">
+              <div
+                className="h-full bg-gradient-to-r from-blue-600 to-indigo-600 transition-all duration-300 rounded-full"
+                style={{ width: `${Math.max(3, offlineProgress.percent)}%` }}
+              />
+            </div>
+            {offlineProgress.detail && (
+              <span className="block text-[10px] text-blue-700 dark:text-blue-300">
+                {offlineProgress.detail}
+              </span>
+            )}
+          </div>
+        )}
+
+        {offlineMessage && (
+          <div className="text-[11px] font-semibold p-2.5 rounded-xl bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20">
+            {offlineMessage}
+          </div>
+        )}
+
+        {offlineStatus?.lastFullSyncAt && !isDownloadingOffline && (
+          <p className="text-[10px] text-slate-500 dark:text-slate-400">
+            Último download completo: {new Date(offlineStatus.lastFullSyncAt).toLocaleString('pt-BR')}
+          </p>
+        )}
+
+        <div className="flex flex-wrap gap-2">
+          {!isDownloadingOffline ? (
+            <button
+              type="button"
+              onClick={handleDownloadOfflinePack}
+              className="flex-1 min-w-[190px] py-2.5 px-3 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-md shadow-emerald-600/20 active:scale-98 transition-all cursor-pointer"
+            >
+              <Download size={14} />
+              <span>
+                {offlineStatus?.isCompleteBibleReady ? 'Atualizar Dados Offline' : 'Baixar Tudo para Offline'}
+              </span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={handleCancelOfflineDownload}
+              className="flex-1 py-2.5 px-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer"
+            >
+              <X size={14} />
+              <span>Cancelar Download</span>
+            </button>
+          )}
+
+          {offlineStatus && (offlineStatus.bibleChaptersCount > 0 || offlineStatus.specialtiesDbvCount > 0 || offlineStatus.cachedImagesCount > 0) && !isDownloadingOffline && (
+            <button
+              type="button"
+              onClick={handleClearOfflinePack}
+              className="py-2.5 px-3 rounded-xl bg-slate-200/80 dark:bg-slate-700/80 hover:bg-red-100 dark:hover:bg-red-950/60 text-slate-700 dark:text-slate-200 hover:text-red-600 dark:hover:text-red-400 font-bold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+              title="Limpar dados offline armazenados"
+            >
+              <Trash2 size={14} />
+              <span>Limpar</span>
+            </button>
+          )}
+        </div>
+      </div>
+
       {/* Seção de Versão do Aplicativo */}
       <div className="glassy-surface-card rounded-2xl border p-4 transition-all bg-slate-50 dark:bg-slate-800/60 border-slate-200/80 dark:border-slate-700/80">
         <div className="flex items-start justify-between gap-2 mb-2.5">
@@ -1432,6 +1671,14 @@ const App: React.FC = () => {
         <button
           type="button"
           onClick={async () => {
+            if (
+              !requireOnlineOrWarn(
+                'Atualizar Aplicativo',
+                'Você está offline. Conecte-se à internet antes de atualizar o aplicativo para evitar perder o cache offline.'
+              )
+            ) {
+              return;
+            }
             setIsCheckingUpdate(true);
             setUpdateCheckMessage('Limpando dados antigos e atualizando...');
             try {
@@ -1440,7 +1687,11 @@ const App: React.FC = () => {
               }
               if ('caches' in window && window.caches) {
                 const keys = await window.caches.keys();
-                await Promise.all(keys.map((k) => window.caches.delete(k)));
+                await Promise.all(
+                  keys
+                    .filter((k) => k !== 'dbv-offline-images-v1')
+                    .map((k) => window.caches.delete(k))
+                );
               }
             } catch {}
             setTimeout(() => {
@@ -1684,6 +1935,7 @@ const App: React.FC = () => {
       <UpdateNotification
         onOpenVersionHistory={handleOpenVersionHistory}
       />
+      <OfflineNotice />
 
       {/* Banner de Restrição do Supabase (Cota de Tráfego HTTP 402) */}
       {supabaseRestrictedInfo?.isRestricted && (
@@ -1780,6 +2032,11 @@ const App: React.FC = () => {
                       href="https://supabase.com/dashboard/project/dembhtmryutggifbpuka" 
                       target="_blank" 
                       rel="noopener noreferrer" 
+                      onClick={(e) => {
+                        if (!requireOnlineOrWarn('Painel Supabase', 'Abrir o painel externo do Supabase exige conexão com a internet.')) {
+                          e.preventDefault();
+                        }
+                      }}
                       className="text-blue-600 dark:text-blue-400 font-bold underline inline-flex items-center gap-1 ml-1"
                     >
                       supabase.com/dashboard <ExternalLink size={11} />

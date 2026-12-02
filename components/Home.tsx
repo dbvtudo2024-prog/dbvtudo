@@ -4,6 +4,7 @@ import { PathfinderLogo, AdventurerLogo, PROFILE_KEY } from '../constants';
 import { ChevronLeft, Settings, Sparkles, User } from 'lucide-react';
 import { APP_VERSION } from '../versionConfig';
 import { CompletedSpecialtiesSidebarOverlay, CompletedSidebarState } from './Profile';
+import PWAInstallButton from './PWAInstallButton';
 
 interface HomeProps {
   onSelectClub: (club: ClubType) => void;
@@ -267,6 +268,10 @@ const Home: React.FC<HomeProps> = ({
                 <Settings size={20} />
               </button>
 
+              <div className="flex items-center justify-center px-2">
+                <PWAInstallButton variant="compact" />
+              </div>
+
               <button 
                 onClick={onOpenProfile} 
                 title="Perfil"
@@ -288,6 +293,10 @@ const Home: React.FC<HomeProps> = ({
               >
                 <Settings size={20} />
               </button>
+
+              <div className="flex items-center justify-center px-2">
+                <PWAInstallButton variant="compact" />
+              </div>
 
               <button 
                 onClick={onOpenProfile} 
@@ -355,10 +364,13 @@ const Home: React.FC<HomeProps> = ({
                   <span className="h-[1px] w-4 bg-slate-300 dark:bg-slate-700"></span>
                 </div>
                 
-                <div className="mt-3 sm:mt-4">
+                <div className="mt-3 sm:mt-4 flex flex-col items-center gap-2.5">
                   <span className="app-accent-text inline-flex items-center px-3.5 py-1 rounded-full bg-amber-500/10 dark:bg-amber-400/15 border border-amber-500/25 dark:border-amber-400/30 text-amber-700 dark:text-amber-300 font-bold text-[10px] sm:text-xs tracking-wide">
                     Esse não é um app oficial da IASD
                   </span>
+                  <div className="hidden md:flex justify-center">
+                    <PWAInstallButton variant="compact" />
+                  </div>
                 </div>
               </div>
             </div>

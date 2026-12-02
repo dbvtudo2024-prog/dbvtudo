@@ -6,14 +6,26 @@ export interface VersionRelease {
   changes: string[];
 }
 
-export const APP_VERSION = '3.2.6';
-export const APP_BUILD_DATE = '01 de Dezembro de 2026';
+export const APP_VERSION = '3.2.7';
+export const APP_BUILD_DATE = '04 de Dezembro de 2026';
 
 export const VERSION_HISTORY: VersionRelease[] = [
   {
+    version: '3.2.7',
+    date: '04/12/2026',
+    tag: 'NOVO',
+    title: 'Funcionamento Offline Completo (PWA), Pacote para Baixar em Ajustes e Avisos de Conexão',
+    changes: [
+      'Aplicativo Instalável (PWA) e Funciona Sem Internet: Service Worker configurado para cachear toda a estrutura do app, fontes e imagens localmente, permitindo abrir e navegar no DBV Tudo mesmo sem Wi-Fi ou dados móveis.',
+      'Download do Pacote Completo para Uso Offline em Ajustes: Novo painel em Ajustes > Modo Offline para baixar com 1 toque toda a Bíblia Sagrada (66 livros), Dicionário Bíblico, Especialidades DBV/AVT com requisitos, Classes, Cultura, Livros, Manuais, Conquistas, Trunfos, Devocionais CPB e insígnias.',
+      'Sincronização Automática & Cache Persistente em IndexedDB: Dados e edições já visitados passam a ser salvos automaticamente no aparelho com carregamento instantâneo mesmo sem conexão.',
+      'Avisos Inteligentes em Recursos Online: Todas as funcionalidades que exigem internet (Prova Ao Vivo online, geração com Inteligência Artificial, vídeos do YouTube, PDFs na nuvem, login/cadastro e sistemas externos como SGC) agora exibem mensagens claras avisando quando você estiver offline.'
+    ]
+  },
+  {
     version: '3.2.6',
     date: '01/12/2026',
-    tag: 'NOVO',
+    tag: 'ESTÁVEL',
     title: 'Visualização Ampliada da Insígnia em Especialidades Concluídas',
     changes: [
       'Ampliação da Insígnia para Compra: Na área de Especialidades Concluídas (especialmente em "Preciso Comprar"), agora é possível tocar na imagem da especialidade para ampliá-la em tela destacada e mostrar facilmente ao vendedor na loja.',

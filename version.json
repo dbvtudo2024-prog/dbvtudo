@@ -1,10 +1,10 @@
 {
-  "version": 1796115600000,
-  "versionName": "3.2.6",
-  "buildDate": "2026-12-01T09:00:00.000Z",
-  "timestamp": 1796115600000,
+  "version": 1796400000000,
+  "versionName": "3.2.7",
+  "buildDate": "2026-12-04T16:30:00.000Z",
+  "timestamp": 1796400000000,
   "highlights": [
-    "Ampliação da Insígnia para Compra: Toque na imagem de qualquer especialidade em Especialidades Concluídas / Preciso Comprar para ampliá-la e mostrar ao vendedor na loja.",
-    "Navegação Direta na Loja: Avance entre as insígnias da lista e marque como 'Já Comprei' direto no modo ampliado, com nome e código bem visíveis."
+    "Funcionamento Offline (PWA): Baixe toda a Bíblia, Dicionário, Especialidades, Classes, Cultura, Trunfos, Manuais e imagens em Ajustes > Modo Offline para usar sem internet.",
+    "Avisos Inteligentes de Conexão: Recursos que exigem internet (IA, Prova Ao Vivo, YouTube, PDFs online e SGC) agora exibem mensagens claras de aviso quando você estiver sem internet."
   ]
 }

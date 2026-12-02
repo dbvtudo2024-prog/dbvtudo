@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { ClubType, Especialidade } from '../types';
 import { fetchEspecialidades, resolveGeminiApiKey } from '../services/supabaseService';
+import { requireOnlineOrWarn } from '../services/offlineService';
 import { GoogleGenAI } from '@google/genai';
 import {
   Trophy, Timer, Zap, BookOpen, Award, Shield, Sparkles, Check, X,
@@ -991,6 +992,15 @@ const ClubQuiz: React.FC<ClubQuizProps> = ({ club, specialties, getImageUrl = (u
   // Gera um Simulado Inédito sob demanda com Inteligência Artificial (Bom de Bíblia / Livro do Ano / Nisto Cremos / Manual)
   const handleStartAiGeneratedQuiz = async () => {
     if (isGeneratingAiQuiz) return;
+    if (
+      !requireOnlineOrWarn(
+        'Simulado com Inteligência Artificial',
+        'A geração de questões inéditas pela Inteligência Artificial exige conexão com a internet.',
+        'Sem internet, você ainda pode jogar todos os quizzes oficiais clicando em "Iniciar Desafio"!'
+      )
+    ) {
+      return;
+    }
     setIsGeneratingAiQuiz(true);
 
     try {

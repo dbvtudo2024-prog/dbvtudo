@@ -103,6 +103,15 @@ export const CANONICAL_BIBLE_BOOKS: BibleBook[] = [
 import { createClient } from '@supabase/supabase-js';
 import { RUD_UNIFORMES_DBV, RUD_UNIFORMES_AVT, RUD_EMBLEMAS_DBV, RUD_EMBLEMAS_AVT, RUD_CREDITS, getOfficialRudUniforms, getOfficialRudEmblems } from './rudService';
 import { DISCONTINUED_SPECIALTIES, RETIRED_CATEGORY_NAME, isDiscontinuedSpecialty } from './discontinuedSpecialties';
+import {
+  isAppOnline,
+  getOfflineDataset,
+  saveOfflineDataset,
+  getOfflineBibleChapter,
+  saveOfflineBibleChapter,
+  getOfflineBibleDictionary,
+  saveOfflineBibleDictionary
+} from './offlineService';
 export { RUD_UNIFORMES_DBV, RUD_UNIFORMES_AVT, RUD_EMBLEMAS_DBV, RUD_EMBLEMAS_AVT, RUD_CREDITS, getOfficialRudUniforms, getOfficialRudEmblems };
 export { DISCONTINUED_SPECIALTIES, RETIRED_CATEGORY_NAME, isDiscontinuedSpecialty };
 
@@ -426,15 +435,34 @@ export async function checkSupabaseHealth(): Promise<{ ok: boolean; message?: st
 }
 
 export async function fetchVideos(club: ClubType): Promise<Video[]> {
+  const cacheKey = `dbv_cached_videos_${club}`;
+  if (!isAppOnline()) {
+    try {
+      const cached = localStorage.getItem(cacheKey);
+      if (cached) return JSON.parse(cached);
+    } catch {}
+    return [];
+  }
   try {
     const { data, error } = await supabase
       .from('Videos')
       .select('*')
       .eq('club', club)
       .order('id', { ascending: true });
-    if (error) return [];
+    if (error || !data) {
+      try {
+        const cached = localStorage.getItem(cacheKey);
+        if (cached) return JSON.parse(cached);
+      } catch {}
+      return [];
+    }
+    try { localStorage.setItem(cacheKey, JSON.stringify(data)); } catch {}
     return data || [];
   } catch {
+    try {
+      const cached = localStorage.getItem(cacheKey);
+      if (cached) return JSON.parse(cached);
+    } catch {}
     return [];
   }
 }
@@ -873,15 +901,34 @@ export async function fetchVideosAVT(): Promise<Video[]> {
 }
 
 export async function fetchVideoCategories(club: ClubType): Promise<VideoCategory[]> {
+  const cacheKey = `dbv_cached_video_cats_${club}`;
+  if (!isAppOnline()) {
+    try {
+      const cached = localStorage.getItem(cacheKey);
+      if (cached) return JSON.parse(cached);
+    } catch {}
+    return [];
+  }
   try {
     const { data, error } = await supabase
       .from('VideoCategories')
       .select('*')
       .eq('club', club)
       .order('id', { ascending: true });
-    if (error) return [];
+    if (error || !data) {
+      try {
+        const cached = localStorage.getItem(cacheKey);
+        if (cached) return JSON.parse(cached);
+      } catch {}
+      return [];
+    }
+    try { localStorage.setItem(cacheKey, JSON.stringify(data)); } catch {}
     return data || [];
   } catch {
+    try {
+      const cached = localStorage.getItem(cacheKey);
+      if (cached) return JSON.parse(cached);
+    } catch {}
     return [];
   }
 }
@@ -945,6 +992,10 @@ export async function fetchTableWithFallback(
   orderField: string = 'id',
   filterParam?: string
 ): Promise<any[]> {
+  if (!isAppOnline()) {
+    return [];
+  }
+
   // 1. Supabase SDK
   try {
     let query = supabase.from(tableName).select('*');
@@ -1022,13 +1073,14 @@ export async function fetchLivrosClasses(): Promise<LivroClasse[]> {
   const data = await fetchTableWithFallback('LivroDasClasses', 'id');
   if (data.length > 0) {
     try { localStorage.setItem(cacheKey, JSON.stringify(data)); } catch {}
+    saveOfflineDataset('livros_classes', data).catch(() => {});
     return data;
   }
   try {
     const cached = localStorage.getItem(cacheKey);
     if (cached) return JSON.parse(cached);
   } catch {}
-  return [];
+  return (await getOfflineDataset<LivroClasse[]>('livros_classes')) || [];
 }
 
 export async function fetchLivrosAno(): Promise<LivroAno[]> {
@@ -1036,13 +1088,14 @@ export async function fetchLivrosAno(): Promise<LivroAno[]> {
   const data = await fetchTableWithFallback('LivrosDoAno', 'id');
   if (data.length > 0) {
     try { localStorage.setItem(cacheKey, JSON.stringify(data)); } catch {}
+    saveOfflineDataset('livros_ano', data).catch(() => {});
     return data;
   }
   try {
     const cached = localStorage.getItem(cacheKey);
     if (cached) return JSON.parse(cached);
   } catch {}
-  return [];
+  return (await getOfflineDataset<LivroAno[]>('livros_ano')) || [];
 }
 
 export async function fetchOutrosLivros(): Promise<OutroLivro[]> {
@@ -1050,13 +1103,14 @@ export async function fetchOutrosLivros(): Promise<OutroLivro[]> {
   const data = await fetchTableWithFallback('OutrosLivros', 'id');
   if (data.length > 0) {
     try { localStorage.setItem(cacheKey, JSON.stringify(data)); } catch {}
+    saveOfflineDataset('outros_livros', data).catch(() => {});
     return data;
   }
   try {
     const cached = localStorage.getItem(cacheKey);
     if (cached) return JSON.parse(cached);
   } catch {}
-  return [];
+  return (await getOfflineDataset<OutroLivro[]>('outros_livros')) || [];
 }
 
 export async function fetchManuaisDBV(): Promise<ManualDBV[]> {
@@ -1064,13 +1118,14 @@ export async function fetchManuaisDBV(): Promise<ManualDBV[]> {
   const data = await fetchTableWithFallback('ManuaisDBV', 'id');
   if (data.length > 0) {
     try { localStorage.setItem(cacheKey, JSON.stringify(data)); } catch {}
+    saveOfflineDataset('manuais_dbv', data).catch(() => {});
     return data;
   }
   try {
     const cached = localStorage.getItem(cacheKey);
     if (cached) return JSON.parse(cached);
   } catch {}
-  return [];
+  return (await getOfflineDataset<ManualDBV[]>('manuais_dbv')) || [];
 }
 
 export async function fetchCampingDBV(): Promise<CampingDBV[]> {
@@ -1078,13 +1133,14 @@ export async function fetchCampingDBV(): Promise<CampingDBV[]> {
   const data = await fetchTableWithFallback('CampingDBV', 'id');
   if (data.length > 0) {
     try { localStorage.setItem(cacheKey, JSON.stringify(data)); } catch {}
+    saveOfflineDataset('camping_dbv', data).catch(() => {});
     return data;
   }
   try {
     const cached = localStorage.getItem(cacheKey);
     if (cached) return JSON.parse(cached);
   } catch {}
-  return [];
+  return (await getOfflineDataset<CampingDBV[]>('camping_dbv')) || [];
 }
 
 export const DEFAULT_FORMULARIOS: Formulario[] = [
@@ -1606,10 +1662,16 @@ export const DEFAULT_FORMULARIOS: Formulario[] = [
 ];
 
 export async function fetchFormularios(): Promise<Formulario[]> {
+  if (!isAppOnline()) {
+    const idbForms = await getOfflineDataset<Formulario[]>('formularios');
+    return idbForms && idbForms.length > 0 ? idbForms : DEFAULT_FORMULARIOS;
+  }
+
   try {
     const { data, error } = await supabase.from('Formularios').select('*').order('id', { ascending: true });
     if (error || !data || data.length === 0) {
-      return DEFAULT_FORMULARIOS;
+      const idbForms = await getOfflineDataset<Formulario[]>('formularios');
+      return idbForms && idbForms.length > 0 ? idbForms : DEFAULT_FORMULARIOS;
     }
 
     // Usa o catálogo oficial DEFAULT_FORMULARIOS (100% separado entre DBV e AVT) como base autoritativa
@@ -1656,9 +1718,12 @@ export async function fetchFormularios(): Promise<Formulario[]> {
       });
     }
 
-    return [...DEFAULT_FORMULARIOS, ...customItems];
+    const finalList = [...DEFAULT_FORMULARIOS, ...customItems];
+    saveOfflineDataset('formularios', finalList).catch(() => {});
+    return finalList;
   } catch {
-    return DEFAULT_FORMULARIOS;
+    const idbForms = await getOfflineDataset<Formulario[]>('formularios');
+    return idbForms && idbForms.length > 0 ? idbForms : DEFAULT_FORMULARIOS;
   }
 }
 
@@ -1702,13 +1767,14 @@ export async function fetchCategories(club: ClubType): Promise<Category[]> {
       sigla: item.Sigla || item.sigla
     }));
     try { localStorage.setItem(cacheKey, JSON.stringify(mapped)); } catch {}
+    saveOfflineDataset(`categories_${club}`, mapped).catch(() => {});
     return mapped;
   }
   try {
     const cached = localStorage.getItem(cacheKey);
     if (cached) return JSON.parse(cached);
   } catch {}
-  return [];
+  return (await getOfflineDataset<Category[]>(`categories_${club}`)) || [];
 }
 
 export async function fetchClasses(club: ClubType): Promise<ClubClass[]> {
@@ -1726,13 +1792,14 @@ export async function fetchClasses(club: ClubType): Promise<ClubClass[]> {
       corpo: item.Corpo || item.corpo
     }));
     try { localStorage.setItem(cacheKey, JSON.stringify(mapped)); } catch {}
+    saveOfflineDataset(`classes_${club}`, mapped).catch(() => {});
     return mapped;
   }
   try {
     const cached = localStorage.getItem(cacheKey);
     if (cached) return JSON.parse(cached);
   } catch {}
-  return [];
+  return (await getOfflineDataset<ClubClass[]>(`classes_${club}`)) || [];
 }
 
 const ESPECIALIDADES_CACHE_KEY_PREFIX = 'dbv_tudo_cached_specialties_';
@@ -2098,6 +2165,20 @@ export async function fetchEspecialidadeRequisitos(club: ClubType, id: number): 
     return cleanAndMergeRequirements(overrides[key].requisitos!);
   }
 
+  // Verifica cache local e IndexedDB imediatamente se estiver offline
+  const localSpec = getCachedEspecialidades(club, false).find(s => Number(s.id) === Number(id));
+  if (!isAppOnline()) {
+    if (localSpec?.requisitos && localSpec.requisitos.length > 0) {
+      return cleanAndMergeRequirements(localSpec.requisitos);
+    }
+    const idbSpecs = await getOfflineDataset<Especialidade[]>(`especialidades_${club}_full`);
+    const foundIdb = idbSpecs?.find(s => Number(s.id) === Number(id));
+    if (foundIdb?.requisitos && foundIdb.requisitos.length > 0) {
+      return cleanAndMergeRequirements(foundIdb.requisitos);
+    }
+    return [];
+  }
+
   const table = club === ClubType.PATHFINDER ? 'EspecialidadesDBV' : 'EspecialidadesAVT';
   try {
     const { data, error } = await supabase.from(table).select('Questoes, ID').eq('id', id).maybeSingle();
@@ -2130,6 +2211,14 @@ export async function fetchEspecialidadeRequisitos(club: ClubType, id: number): 
       }
     }
   } catch {}
+  if (localSpec?.requisitos && localSpec.requisitos.length > 0) {
+    return cleanAndMergeRequirements(localSpec.requisitos);
+  }
+  const idbSpecs = await getOfflineDataset<Especialidade[]>(`especialidades_${club}_full`);
+  const foundIdb = idbSpecs?.find(s => Number(s.id) === Number(id));
+  if (foundIdb?.requisitos && foundIdb.requisitos.length > 0) {
+    return cleanAndMergeRequirements(foundIdb.requisitos);
+  }
   return [];
 }
 
@@ -2383,6 +2472,26 @@ export async function fetchEspecialidades(
   }
 
   try {
+    // 0. Modo Offline imediato: retorna memória, localStorage ou IndexedDB sem travar na rede
+    if (!isAppOnline()) {
+      const cachedOffline = getCachedEspecialidades(club, excludeQuestions);
+      if (cachedOffline && cachedOffline.length > 0) {
+        const normalizedOffline = cachedOffline.map(normalizeCachedSpecialtyItem);
+        return categoryFilter
+          ? normalizedOffline.filter(item => item.area === categoryFilter)
+          : mergeDiscontinuedSpecialties(normalizedOffline, club);
+      }
+      const idbData = await getOfflineDataset<Especialidade[]>(`especialidades_${club}_full`);
+      if (idbData && idbData.length > 0) {
+        const sanitizedIdb = sanitizeEspecialidadesCatalog(idbData.map(normalizeCachedSpecialtyItem));
+        _memoryEspecialidadesCache[club] = { full: sanitizedIdb, light: sanitizedIdb, ts: Date.now() };
+        return categoryFilter
+          ? sanitizedIdb.filter(item => item.area === categoryFilter)
+          : mergeDiscontinuedSpecialties(sanitizedIdb, club);
+      }
+      return [];
+    }
+
     // 1. Reutiliza cache em memória/localStorage para render instantâneo
     if (!forceRefresh) {
       const cached = isEspecialidadesCacheFresh(club, !excludeQuestions);
@@ -2535,6 +2644,9 @@ export async function fetchEspecialidades(
         localStorage.setItem(key, JSON.stringify(mapped));
         localStorage.setItem(ESPECIALIDADES_CACHE_TS_PREFIX + club, String(now));
       } catch {}
+      if (!excludeQuestions) {
+        saveOfflineDataset(`especialidades_${club}_full`, mapped).catch(() => {});
+      }
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('dbv_especialidades_updated', {
           detail: { club, specialties: mapped }
@@ -2544,25 +2656,52 @@ export async function fetchEspecialidades(
 
     return categoryFilter ? mapped : mergeDiscontinuedSpecialties(mapped, club);
   } catch {
-    const fallback = getCachedEspecialidades(club, excludeQuestions);
+    let fallback = getCachedEspecialidades(club, excludeQuestions);
+    if (fallback.length === 0) {
+      const idbData = await getOfflineDataset<Especialidade[]>(`especialidades_${club}_full`);
+      if (idbData && idbData.length > 0) {
+        fallback = sanitizeEspecialidadesCatalog(idbData.map(normalizeCachedSpecialtyItem));
+      }
+    }
     return categoryFilter ? fallback : mergeDiscontinuedSpecialties(fallback, club);
   }
 }
 
 export async function fetchDesbravaMais(): Promise<DesbravaMais[]> {
+  const cacheKey = 'dbv_cached_desbrava_mais';
+  if (!isAppOnline()) {
+    try {
+      const cached = localStorage.getItem(cacheKey);
+      if (cached) return JSON.parse(cached);
+    } catch {}
+    return (await getOfflineDataset<DesbravaMais[]>('desbrava_mais')) || [];
+  }
   try {
     const { data, error } = await supabase
       .from('DesbravaMais')
       .select('*')
       .order('id', { ascending: true });
     
-    if (error) return [];
-    return (data || []).map(item => ({
+    if (error || !data) {
+      try {
+        const cached = localStorage.getItem(cacheKey);
+        if (cached) return JSON.parse(cached);
+      } catch {}
+      return (await getOfflineDataset<DesbravaMais[]>('desbrava_mais')) || [];
+    }
+    const mapped = (data || []).map(item => ({
       ...item,
       PDF: item.PDF || item.pdf || item.Pdf || item.Link || item.link
     }));
+    try { localStorage.setItem(cacheKey, JSON.stringify(mapped)); } catch {}
+    saveOfflineDataset('desbrava_mais', mapped).catch(() => {});
+    return mapped;
   } catch {
-    return [];
+    try {
+      const cached = localStorage.getItem(cacheKey);
+      if (cached) return JSON.parse(cached);
+    } catch {}
+    return (await getOfflineDataset<DesbravaMais[]>('desbrava_mais')) || [];
   }
 }
 
@@ -2968,6 +3107,11 @@ export async function fetchBibleBooks(): Promise<BibleBook[]> {
       }
     } catch {}
 
+    if (!isAppOnline()) {
+      const idbBooks = await getOfflineDataset<BibleBook[]>('bible_books');
+      return idbBooks && idbBooks.length >= 66 ? idbBooks : CANONICAL_BIBLE_BOOKS;
+    }
+
     // 2. Consulta via Supabase Client
     const { data, error } = await supabase
       .from('Biblia_Completa')
@@ -2987,6 +3131,7 @@ export async function fetchBibleBooks(): Promise<BibleBook[]> {
       try {
         localStorage.setItem('dbv_cached_bible_books', JSON.stringify(mapped));
       } catch {}
+      saveOfflineDataset('bible_books', mapped).catch(() => {});
       return mapped;
     }
 
@@ -3012,6 +3157,7 @@ export async function fetchBibleBooks(): Promise<BibleBook[]> {
           try {
             localStorage.setItem('dbv_cached_bible_books', JSON.stringify(mapped));
           } catch {}
+          saveOfflineDataset('bible_books', mapped).catch(() => {});
           return mapped;
         }
       }
@@ -3027,7 +3173,7 @@ export async function fetchBibleBooks(): Promise<BibleBook[]> {
 export async function fetchBibleVerses(bookName: string, chapter: string): Promise<BibleVerse[]> {
   const cacheKey = `dbv_bible_cache_${bookName}_${chapter}`;
 
-  // 1. Verificar cache local imediato
+  // 1. Verificar cache local imediato (localStorage + IndexedDB)
   try {
     if (typeof window !== 'undefined' && window.localStorage) {
       const cached = localStorage.getItem(cacheKey);
@@ -3040,11 +3186,21 @@ export async function fetchBibleVerses(bookName: string, chapter: string): Promi
     }
   } catch {}
 
+  const idbVerses = await getOfflineBibleChapter(bookName, chapter);
+  if (idbVerses && idbVerses.length > 0) {
+    return idbVerses;
+  }
+
+  if (!isAppOnline()) {
+    return [];
+  }
+
   const saveCache = (verses: BibleVerse[]) => {
     if (Array.isArray(verses) && verses.length > 0) {
       try {
         localStorage.setItem(cacheKey, JSON.stringify(verses));
       } catch {}
+      saveOfflineBibleChapter(bookName, chapter, verses).catch(() => {});
     }
   };
 
@@ -3168,6 +3324,9 @@ export async function fetchBibleVerses(bookName: string, chapter: string): Promi
 }
 
 export async function fetchBibleDictionary(search?: string): Promise<BibleDictionaryEntry[]> {
+  if (!isAppOnline()) {
+    return await getOfflineBibleDictionary(search);
+  }
   try {
     let query = supabase.from('Biblia_Dicionario').select('*');
     
@@ -3177,32 +3336,62 @@ export async function fetchBibleDictionary(search?: string): Promise<BibleDictio
     
     const { data, error } = await query.order('nome', { ascending: true }).limit(100);
     
-    if (error || !data) return [];
+    if (error || !data) {
+      return await getOfflineBibleDictionary(search);
+    }
     
-    return (data || []).map(item => ({
+    const mapped = (data || []).map(item => ({
       id: Number(item.id),
       nome: item.nome || '',
       texto: item.texto || '',
       categoria: item.categoria || '',
       referencia: item.referencia || ''
     }));
+    if (!search && mapped.length > 0) {
+      getOfflineBibleDictionary().then(existing => {
+        if (existing.length < mapped.length) {
+          saveOfflineBibleDictionary(mapped).catch(() => {});
+        }
+      }).catch(() => {});
+    }
+    return mapped;
   } catch {
-    return [];
+    return await getOfflineBibleDictionary(search);
   }
 }
 
 // Funções para Devocionais
 export async function fetchDevocionais(): Promise<Devocional[]> {
+  const cacheKey = 'dbv_cached_devocionais';
+  if (!isAppOnline()) {
+    try {
+      const cached = localStorage.getItem(cacheKey);
+      if (cached) return JSON.parse(cached);
+    } catch {}
+    return (await getOfflineDataset<Devocional[]>('devocionais')) || [];
+  }
   try {
     const { data, error } = await supabase
       .from('devocionais')
       .select('*')
       .order('agendado_para', { ascending: false });
     
-    if (error) return [];
+    if (error || !data) {
+      try {
+        const cached = localStorage.getItem(cacheKey);
+        if (cached) return JSON.parse(cached);
+      } catch {}
+      return (await getOfflineDataset<Devocional[]>('devocionais')) || [];
+    }
+    try { localStorage.setItem(cacheKey, JSON.stringify(data)); } catch {}
+    saveOfflineDataset('devocionais', data).catch(() => {});
     return data || [];
   } catch {
-    return [];
+    try {
+      const cached = localStorage.getItem(cacheKey);
+      if (cached) return JSON.parse(cached);
+    } catch {}
+    return (await getOfflineDataset<Devocional[]>('devocionais')) || [];
   }
 }
 
@@ -3372,12 +3561,16 @@ export function mergeDevocionaisList(primary: Devocional[], fallbackLocal: Devoc
 
 export async function fetchCpbDailyDevotional(forceRefresh = false): Promise<CpbDevocionalData | null> {
   const todayIso = getTodayBrazilDateIso();
-  if (!forceRefresh) {
-    const localList = getCachedCpbDevotionalsHistory();
+  const findLocalMatch = async () => {
+    let localList = getCachedCpbDevotionalsHistory();
+    if (localList.length === 0) {
+      const idbList = await getOfflineDataset<Devocional[]>('cpb_devotionals_history');
+      if (idbList && idbList.length > 0) localList = idbList;
+    }
     const cachedToday = localList.find((d) => (d.agendado_para || '').startsWith(todayIso));
     if (cachedToday && cachedToday.titulo && cachedToday.texto) {
       return {
-        ok: true,
+        ok: true as const,
         dateIso: todayIso,
         bookTitle: 'Meditação Jovem',
         titulo: cachedToday.titulo,
@@ -3389,6 +3582,13 @@ export async function fetchCpbDailyDevotional(forceRefresh = false): Promise<Cpb
         meditacaoUrl: cachedToday.link || 'https://mais.cpb.com.br/meditacao-jovem/'
       };
     }
+    return null;
+  };
+
+  if (!forceRefresh || !isAppOnline()) {
+    const cached = await findLocalMatch();
+    if (cached) return cached;
+    if (!isAppOnline()) return null;
   }
 
   try {
@@ -3400,12 +3600,18 @@ export async function fetchCpbDailyDevotional(forceRefresh = false): Promise<Cpb
     if (!data?.ok || !data?.titulo || !data?.texto) return null;
     return data as CpbDevocionalData;
   } catch {
-    return null;
+    return await findLocalMatch();
   }
 }
 
 export async function fetchCpbDevotionalArchive(forceRefresh = false): Promise<CpbArchiveEntry[]> {
   const todayIso = getTodayBrazilDateIso();
+  if (!isAppOnline()) {
+    const localCached = getCachedCpbArchiveEntries();
+    if (localCached.length > 0) return localCached;
+    return (await getOfflineDataset<CpbArchiveEntry[]>('cpb_archive_entries')) || [];
+  }
+
   if (!forceRefresh) {
     const cached = getCachedCpbArchiveEntries();
     if (cached.length > 0 && cached[0]?.dateIso === todayIso) {
@@ -3417,7 +3623,10 @@ export async function fetchCpbDevotionalArchive(forceRefresh = false): Promise<C
     const res = await fetch(`/api/devocional-cpb?mode=archive${forceRefresh ? '&refresh=1' : ''}`, {
       cache: 'no-store'
     });
-    if (!res.ok) return getCachedCpbArchiveEntries();
+    if (!res.ok) {
+      const localCached = getCachedCpbArchiveEntries();
+      return localCached.length > 0 ? localCached : ((await getOfflineDataset<CpbArchiveEntry[]>('cpb_archive_entries')) || []);
+    }
     const data = await res.json();
     if (data?.ok && Array.isArray(data.items)) {
       const items: CpbArchiveEntry[] = data.items.map((item: any) => ({
@@ -3425,25 +3634,60 @@ export async function fetchCpbDevotionalArchive(forceRefresh = false): Promise<C
         bookTitle: data.bookTitle || 'Meditação Jovem'
       }));
       saveCpbArchiveEntries(items);
+      saveOfflineDataset('cpb_archive_entries', items).catch(() => {});
       return items;
     }
   } catch {}
-  return getCachedCpbArchiveEntries();
+  const localCached = getCachedCpbArchiveEntries();
+  return localCached.length > 0 ? localCached : ((await getOfflineDataset<CpbArchiveEntry[]>('cpb_archive_entries')) || []);
 }
 
 export async function fetchCpbDevotionalByUrl(url: string, dateIsoHint?: string): Promise<CpbDevocionalData | null> {
+  // Verifica cache local / IndexedDB antes de chamar a rede
+  const checkLocal = async () => {
+    let history = getCachedCpbDevotionalsHistory();
+    if (history.length === 0) {
+      const idbHist = await getOfflineDataset<Devocional[]>('cpb_devotionals_history');
+      if (idbHist) history = idbHist;
+    }
+    const found = history.find(
+      (d) =>
+        (dateIsoHint && (d.agendado_para || '').startsWith(dateIsoHint)) ||
+        (url && d.link === url)
+    );
+    if (found && found.texto) {
+      return {
+        ok: true as const,
+        dateIso: (found.agendado_para || '').slice(0, 10) || dateIsoHint || getTodayBrazilDateIso(),
+        bookTitle: 'Meditação Jovem',
+        titulo: found.titulo,
+        weekday: '',
+        dayMonth: '',
+        verse: '',
+        texto: found.texto,
+        sourceUrl: 'https://mais.cpb.com.br/meditacao-jovem/',
+        meditacaoUrl: found.link || url
+      };
+    }
+    return null;
+  };
+
+  if (!isAppOnline()) {
+    return await checkLocal();
+  }
+
   try {
     const params = new URLSearchParams({ url });
     if (dateIsoHint) params.set('dateIso', dateIsoHint);
     const res = await fetch(`/api/devocional-cpb?${params.toString()}`, {
       cache: 'no-store'
     });
-    if (!res.ok) return null;
+    if (!res.ok) return await checkLocal();
     const data = await res.json();
-    if (!data?.ok || !data?.titulo || !data?.texto) return null;
+    if (!data?.ok || !data?.titulo || !data?.texto) return await checkLocal();
     return data as CpbDevocionalData;
   } catch {
-    return null;
+    return await checkLocal();
   }
 }
 
@@ -3574,6 +3818,9 @@ export function getCachedFuncoes(): string[] {
 }
 
 export async function fetchFuncoes(): Promise<string[]> {
+  if (!isAppOnline()) {
+    return getCachedFuncoes();
+  }
   try {
     let rows: any[] = [];
 
@@ -3756,6 +4003,10 @@ export async function uploadCultureAsset(file: File, folder = 'Emblemas'): Promi
 }
 
 export async function fetchCultura(clubType: string): Promise<Cultura | null> {
+  if (!isAppOnline()) {
+    const idbCult = await getOfflineDataset<Cultura>(`cultura_${clubType}`);
+    return idbCult || getFallbackCultura(clubType);
+  }
   try {
     const { data, error } = await supabase
       .from('Cultura')
@@ -3764,7 +4015,8 @@ export async function fetchCultura(clubType: string): Promise<Cultura | null> {
       .maybeSingle();
     
     if (error || !data) {
-      return getFallbackCultura(clubType);
+      const idbCult = await getOfflineDataset<Cultura>(`cultura_${clubType}`);
+      return idbCult || getFallbackCultura(clubType);
     }
 
     const defaultObj = (clubType === 'PATHFINDER' || clubType === ClubType.PATHFINDER)
@@ -3846,13 +4098,14 @@ export async function fetchLivrosAVT(): Promise<LivroAVT[]> {
   const data = await fetchTableWithFallback('LivrosAVT', 'id');
   if (data.length > 0) {
     try { localStorage.setItem(cacheKey, JSON.stringify(data)); } catch {}
+    saveOfflineDataset('livros_avt', data).catch(() => {});
     return data;
   }
   try {
     const cached = localStorage.getItem(cacheKey);
     if (cached) return JSON.parse(cached);
   } catch {}
-  return [];
+  return (await getOfflineDataset<LivroAVT[]>('livros_avt')) || [];
 }
 
 export async function fetchManuaisAVT(): Promise<ManualAVT[]> {
@@ -3860,22 +4113,43 @@ export async function fetchManuaisAVT(): Promise<ManualAVT[]> {
   const data = await fetchTableWithFallback('ManuaisAVT', 'id');
   if (data.length > 0) {
     try { localStorage.setItem(cacheKey, JSON.stringify(data)); } catch {}
+    saveOfflineDataset('manuais_avt', data).catch(() => {});
     return data;
   }
   try {
     const cached = localStorage.getItem(cacheKey);
     if (cached) return JSON.parse(cached);
   } catch {}
-  return [];
+  return (await getOfflineDataset<ManualAVT[]>('manuais_avt')) || [];
 }
 
 export async function fetchAppLinks(): Promise<AppLink[]> {
+  const cacheKey = 'dbv_cached_app_links';
+  if (!isAppOnline()) {
+    try {
+      const cached = localStorage.getItem(cacheKey);
+      if (cached) return JSON.parse(cached);
+    } catch {}
+    return (await getOfflineDataset<AppLink[]>('app_links')) || [];
+  }
   try {
     const { data, error } = await supabase.from('AppLinks').select('*').order('id', { ascending: true });
-    if (error) return [];
+    if (error || !data) {
+      try {
+        const cached = localStorage.getItem(cacheKey);
+        if (cached) return JSON.parse(cached);
+      } catch {}
+      return (await getOfflineDataset<AppLink[]>('app_links')) || [];
+    }
+    try { localStorage.setItem(cacheKey, JSON.stringify(data)); } catch {}
+    saveOfflineDataset('app_links', data).catch(() => {});
     return data || [];
   } catch {
-    return [];
+    try {
+      const cached = localStorage.getItem(cacheKey);
+      if (cached) return JSON.parse(cached);
+    } catch {}
+    return (await getOfflineDataset<AppLink[]>('app_links')) || [];
   }
 }
 
@@ -3898,12 +4172,32 @@ export async function deleteAppLink(id: number) {
 }
 
 export async function fetchConquistas(): Promise<Conquista[]> {
+  const cacheKey = 'dbv_cached_conquistas';
+  if (!isAppOnline()) {
+    try {
+      const cached = localStorage.getItem(cacheKey);
+      if (cached) return JSON.parse(cached);
+    } catch {}
+    return (await getOfflineDataset<Conquista[]>('conquistas')) || [];
+  }
   try {
     const { data, error } = await supabase.from('Conquistas').select('*').order('ordem', { ascending: true });
-    if (error) return [];
+    if (error || !data) {
+      try {
+        const cached = localStorage.getItem(cacheKey);
+        if (cached) return JSON.parse(cached);
+      } catch {}
+      return (await getOfflineDataset<Conquista[]>('conquistas')) || [];
+    }
+    try { localStorage.setItem(cacheKey, JSON.stringify(data)); } catch {}
+    saveOfflineDataset('conquistas', data).catch(() => {});
     return data || [];
   } catch {
-    return [];
+    try {
+      const cached = localStorage.getItem(cacheKey);
+      if (cached) return JSON.parse(cached);
+    } catch {}
+    return (await getOfflineDataset<Conquista[]>('conquistas')) || [];
   }
 }
 
@@ -4438,6 +4732,10 @@ export async function fetchTrunfos(club?: string): Promise<Trunfo[]> {
       localList = DEFAULT_TRUNFOS.filter(item => !deletedIds.has(Number(item.id)));
       localStorage.setItem('dbv_tudo_trunfos_initialized', 'true');
       localStorage.setItem('dbv_tudo_trunfos', JSON.stringify(localList));
+    }
+
+    if (!isAppOnline()) {
+      return club ? localList.filter(t => t.club === club) : localList;
     }
 
     // 1. Tentar buscar da tabela 'Trunfos' do Supabase

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Sparkles, RefreshCw, X, Bell, BellRing, CheckCircle2 } from 'lucide-react';
 import { getLocalUserSpecialties, saveLocalUserSpecialties } from '../services/supabaseService';
+import { isAppOnline, requireOnlineOrWarn } from '../services/offlineService';
 import { APP_VERSION } from '../versionConfig';
 
 declare const __APP_BUILD_TIME__: number | string | undefined;
@@ -195,6 +196,7 @@ function playUpdateNotificationChime() {
 
   // Verificar atualizações via arquivo version.json e proxy /api/live-exam
   const checkForUpdates = useCallback(async () => {
+    if (!isAppOnline()) return;
     const currentVer = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : APP_VERSION;
 
     // 1. Tenta checar pelo endpoint da API em tempo real
@@ -365,6 +367,15 @@ function playUpdateNotificationChime() {
   };
 
   const handleUpdateNow = async () => {
+    if (
+      !requireOnlineOrWarn(
+        'Atualizar Aplicativo',
+        'Para baixar a nova versão do aplicativo, é necessário estar conectado à internet.',
+        'Seus dados offline continuam salvos com segurança. Conecte-se e toque em Atualizar novamente.'
+      )
+    ) {
+      return;
+    }
     setIsUpdating(true);
     try {
       const currentVer = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : APP_VERSION;

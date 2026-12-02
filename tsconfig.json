@@ -13,15 +13,19 @@
     "strict": false,
     "noUnusedLocals": false,
     "noUnusedParameters": false,
-    "noFallthroughCasesInSwitch": true
+    "noFallthroughCasesInSwitch": true,
+    "types": ["vite/client", "vite-plugin-pwa/client"]
   },
   "include": [
+    "vite-env.d.ts",
     "App.tsx",
     "index.tsx",
     "types.ts",
     "versionConfig.ts",
     "components/**/*.ts",
     "components/**/*.tsx",
+    "hooks/**/*.ts",
+    "hooks/**/*.tsx",
     "services/**/*.ts"
   ]
 }

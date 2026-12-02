@@ -1,6 +1,6 @@
-
 import React from 'react';
 import ReactDOM from 'react-dom/client';
+import { registerSW } from 'virtual:pwa-register';
 import App from './App';
 import ErrorBoundary from './components/ErrorBoundary';
 import './index.css';
@@ -20,15 +20,15 @@ root.render(
 );
 
 if ('serviceWorker' in navigator) {
-  if ((import.meta as any).env?.PROD) {
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('/sw.js').catch(err => console.log('SW error:', err));
-    });
-  } else {
-    navigator.serviceWorker.getRegistrations().then(registrations => {
-      for (const reg of registrations) {
-        reg.unregister();
+  registerSW({
+    immediate: true,
+    onRegistered(registration) {
+      if (registration) {
+        registration.update().catch(() => {});
       }
-    });
-  }
+    },
+    onRegisterError(err) {
+      console.warn('[PWA] Erro ao registrar Service Worker:', err);
+    }
+  });
 }

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="DBV Tudo">
+  <defs>
+    <linearGradient id="dbvBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1e40af" />
+      <stop offset="100%" stop-color="#0f172a" />
+    </linearGradient>
+    <linearGradient id="dbvGold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fde047" />
+      <stop offset="100%" stop-color="#eab308" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#dbvBg)" />
+  <polygon points="256,84 424,380 88,380" fill="none" stroke="url(#dbvGold)" stroke-width="24" stroke-linejoin="round" />
+  <polygon points="256,126 382,354 130,354" fill="#dc2626" fill-opacity="0.92" stroke="#ffffff" stroke-width="10" stroke-linejoin="round" />
+  <path d="M256 178 L310 212 V264 C310 302 284 328 256 340 C228 328 202 302 202 264 V212 Z" fill="#ffffff" />
+  <path d="M256 196 L292 219 V262 C292 290 274 309 256 318 C238 309 220 290 220 262 V219 Z" fill="#1e40af" />
+  <rect x="250" y="218" width="12" height="72" rx="6" fill="url(#dbvGold)" />
+  <rect x="234" y="242" width="44" height="12" rx="6" fill="url(#dbvGold)" />
+</svg>

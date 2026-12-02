@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { X, Send, AlertTriangle, CheckCircle2, Shield, Info, Laptop, Sparkles, MessageSquare, Tag, MapPin, User, Mail } from 'lucide-react';
 import { submitErrorReport, getSystemDeviceInfo, NewErrorReport } from '../services/errorReportService';
+import { isAppOnline, requireOnlineOrWarn } from '../services/offlineService';
 import { APP_VERSION } from '../versionConfig';
 
 interface ReportErrorModalProps {
@@ -66,6 +67,16 @@ export const ReportErrorModal: React.FC<ReportErrorModalProps> = ({ isOpen, onCl
     e.preventDefault();
     if (!description.trim()) {
       setErrorMessage('Por favor, descreva o erro ou sugestão com mais detalhes.');
+      return;
+    }
+
+    if (!isAppOnline()) {
+      setErrorMessage('Você está sem conexão com a internet. Conecte-se para enviar seu reporte ou sugestão.');
+      requireOnlineOrWarn(
+        'Enviar Reporte ou Sugestão',
+        'O envio de reportes e sugestões para o administrador requer conexão com a internet.',
+        'Conecte-se ao Wi-Fi ou dados móveis para concluir o envio.'
+      );
       return;
     }
 
