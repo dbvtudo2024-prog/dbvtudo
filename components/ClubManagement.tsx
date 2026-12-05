@@ -6077,35 +6077,37 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                 </div>
               </button>
 
-              {/* Opção 2: Questões Respondidas */}
-              <button
-                type="button"
-                onClick={() => setSpecialtyPdfMode('ANSWERED')}
-                className={`w-full p-3.5 sm:p-4 rounded-2xl border text-left transition-all cursor-pointer flex items-start gap-3.5 ${
-                  specialtyPdfMode === 'ANSWERED'
-                    ? 'bg-emerald-500/10 dark:bg-emerald-950/40 border-emerald-500 ring-2 ring-emerald-500/20'
-                    : 'bg-slate-50 dark:bg-slate-900/40 border-slate-200/80 dark:border-slate-700 hover:bg-slate-100/70'
-                }`}
-              >
-                <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
-                  specialtyPdfMode === 'ANSWERED' ? 'bg-emerald-600 text-white shadow-sm' : 'bg-slate-200 dark:bg-slate-700 text-slate-500'
-                }`}>
-                  <CheckCircle2 size={18} />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between">
-                    <h4 className="font-black text-xs uppercase tracking-tight text-slate-800 dark:text-white">
-                      Questões Respondidas
-                    </h4>
-                    <span className="text-[10px] font-black text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded-full">
-                      Gabarito Completo
-                    </span>
+              {/* Opção 2: Questões Respondidas (requer internet / IA) */}
+              {isOnline && (
+                <button
+                  type="button"
+                  onClick={() => setSpecialtyPdfMode('ANSWERED')}
+                  className={`w-full p-3.5 sm:p-4 rounded-2xl border text-left transition-all cursor-pointer flex items-start gap-3.5 ${
+                    specialtyPdfMode === 'ANSWERED'
+                      ? 'bg-emerald-500/10 dark:bg-emerald-950/40 border-emerald-500 ring-2 ring-emerald-500/20'
+                      : 'bg-slate-50 dark:bg-slate-900/40 border-slate-200/80 dark:border-slate-700 hover:bg-slate-100/70'
+                  }`}
+                >
+                  <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                    specialtyPdfMode === 'ANSWERED' ? 'bg-emerald-600 text-white shadow-sm' : 'bg-slate-200 dark:bg-slate-700 text-slate-500'
+                  }`}>
+                    <CheckCircle2 size={18} />
                   </div>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
-                    Gera o PDF completo com todas as questões oficiais acompanhadas de suas respostas didáticas detalhadas, conceitos e critérios explicativos.
-                  </p>
-                </div>
-              </button>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between">
+                      <h4 className="font-black text-xs uppercase tracking-tight text-slate-800 dark:text-white">
+                        Questões Respondidas
+                      </h4>
+                      <span className="text-[10px] font-black text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded-full">
+                        Gabarito Completo
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
+                      Gera o PDF completo com todas as questões oficiais acompanhadas de suas respostas didáticas detalhadas, conceitos e critérios explicativos.
+                    </p>
+                  </div>
+                </button>
+              )}
             </div>
 
             {/* Mensagem de Progresso (quando gerando) */}
@@ -6130,7 +6132,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => handleGenerateSpecialtyPdf(specialtyPdfMode)}
+                onClick={() => handleGenerateSpecialtyPdf(isOnline ? specialtyPdfMode : 'QUESTIONS_ONLY')}
                 disabled={isGeneratingPDF}
                 className="flex-1 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black uppercase tracking-wider shadow-lg shadow-indigo-600/25 transition-all active:scale-95 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
               >
@@ -6435,15 +6437,29 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                 }
                 return (
                   <div className="bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-[24px] p-8 text-center space-y-3 shadow-xs">
-                    <p className="text-slate-500 dark:text-slate-400 font-bold text-sm">Nenhum requisito carregado no momento.</p>
-                    <button
-                      type="button"
-                      onClick={() => reloadSpecialtyRequirements(selectedSpecialty)}
-                      className="px-4 py-2 bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 text-indigo-600 dark:text-indigo-400 rounded-xl text-xs font-black uppercase tracking-wider border border-indigo-200 dark:border-indigo-800 transition-colors inline-flex items-center gap-1.5 active:scale-95"
-                    >
-                      <RefreshCw size={13} />
-                      <span>Recarregar Itens do Banco</span>
-                    </button>
+                    {!isOnline ? (
+                      <>
+                        <WifiOff size={24} className="mx-auto text-amber-500" />
+                        <p className="text-slate-600 dark:text-slate-300 font-bold text-sm">
+                          Requisitos ainda não salvos neste dispositivo.
+                        </p>
+                        <p className="text-xs text-slate-400 dark:text-slate-500 max-w-xs mx-auto leading-relaxed">
+                          Conecte-se à internet para consultar ou baixe todas as especialidades em Ajustes &gt; Modo Offline.
+                        </p>
+                      </>
+                    ) : (
+                      <>
+                        <p className="text-slate-500 dark:text-slate-400 font-bold text-sm">Nenhum requisito carregado no momento.</p>
+                        <button
+                          type="button"
+                          onClick={() => reloadSpecialtyRequirements(selectedSpecialty)}
+                          className="px-4 py-2 bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 text-indigo-600 dark:text-indigo-400 rounded-xl text-xs font-black uppercase tracking-wider border border-indigo-200 dark:border-indigo-800 transition-colors inline-flex items-center gap-1.5 active:scale-95"
+                        >
+                          <RefreshCw size={13} />
+                          <span>Recarregar Itens do Banco</span>
+                        </button>
+                      </>
+                    )}
                   </div>
                 );
               })()}
@@ -6528,12 +6544,17 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
           </div>
         </div>
 
-        {/* Ações de Exportação: PDF (apenas usuários logados com 16+ anos), Apresentação PowerPoint Didática, Gerador de Prova Oficial e Prova Ao Vivo com QR Code - Oculto em especialidades retiradas do manual */}
-        {!isRetiredSpecialty && (canGenerateSpecialtyPdf || canGenerateSpecialtyPptx) && (
-          <div className={`grid grid-cols-1 ${canGenerateSpecialtyPdf && canGenerateSpecialtyPptx ? 'sm:grid-cols-2 lg:grid-cols-4' : 'sm:grid-cols-2'} gap-3 pt-2`}>
+        {/* Ações de Exportação: PDF (apenas usuários logados com 16+ anos), Apresentação PowerPoint Didática, Gerador de Prova Oficial e Prova Ao Vivo com QR Code - Botões que dependem de internet ficam ocultos quando offline */}
+        {!isRetiredSpecialty && (canGenerateSpecialtyPdf || (isOnline && canGenerateSpecialtyPptx)) && (
+          <div className={`grid grid-cols-1 ${isOnline && canGenerateSpecialtyPdf && canGenerateSpecialtyPptx ? 'sm:grid-cols-2 lg:grid-cols-4' : isOnline ? 'sm:grid-cols-2' : ''} gap-3 pt-2`}>
             {canGenerateSpecialtyPdf && (
               <button 
-                onClick={() => setIsSpecialtyPdfModalOpen(true)}
+                onClick={() => {
+                  if (!isOnline) {
+                    setSpecialtyPdfMode('QUESTIONS_ONLY');
+                  }
+                  setIsSpecialtyPdfModalOpen(true);
+                }}
                 disabled={isGeneratingPDF || isGeneratingPptx || isGeneratingExam}
                 className="w-full py-4 px-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-[24px] font-black uppercase tracking-widest text-xs shadow-lg active:scale-95 transition-all flex items-center justify-center space-x-2 disabled:opacity-50 cursor-pointer"
               >
@@ -6542,7 +6563,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
               </button>
             )}
 
-            {canGenerateSpecialtyPptx && (
+            {isOnline && canGenerateSpecialtyPptx && (
               <button 
                 onClick={() => {
                   setExamError(null);
@@ -6562,7 +6583,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
               </button>
             )}
 
-            {canGenerateSpecialtyPptx && (
+            {isOnline && canGenerateSpecialtyPptx && (
               <button
                 onClick={() => {
                   setActiveSubView('LIVE_EXAM');
@@ -6575,7 +6596,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
               </button>
             )}
 
-            {canGenerateSpecialtyPptx && (
+            {isOnline && canGenerateSpecialtyPptx && (
               <button 
                 onClick={() => {
                   setPptxError(null);
@@ -6594,7 +6615,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
           </div>
         )}
 
-        {!isRetiredSpecialty && (isAdmin || isUserAdmin) && (
+        {!isRetiredSpecialty && isOnline && (isAdmin || isUserAdmin) && (
           <div className="pt-2">
             <button 
               onClick={() => {
