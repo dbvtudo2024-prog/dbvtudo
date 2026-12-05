@@ -1,12 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { WifiOff, Wifi, AlertTriangle, X } from 'lucide-react';
+import { WifiOff, Wifi, AlertTriangle, X, Minimize2 } from 'lucide-react';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { OfflineWarningDetail } from '../services/offlineService';
 
 export const OfflineNotice: React.FC = () => {
   const isOnline = useOnlineStatus();
-  const [bannerDismissed, setBannerDismissed] = useState(false);
+  const [isBannerMinimized, setIsBannerMinimized] = useState(false);
   const [reconnectedToast, setReconnectedToast] = useState(false);
   const [wasOffline, setWasOffline] = useState(false);
   const [warningDetail, setWarningDetail] = useState<OfflineWarningDetail | null>(null);
@@ -14,9 +14,9 @@ export const OfflineNotice: React.FC = () => {
   useEffect(() => {
     if (!isOnline) {
       setWasOffline(true);
-      setBannerDismissed(false);
       setReconnectedToast(false);
     } else if (wasOffline) {
+      setIsBannerMinimized(false);
       setReconnectedToast(true);
       setWarningDetail(null);
       const t = setTimeout(() => setReconnectedToast(false), 3500);
@@ -37,8 +37,8 @@ export const OfflineNotice: React.FC = () => {
 
   return (
     <>
-      {/* Barra discreta fixa no topo/baixo indicando modo offline */}
-      {!isOnline && !bannerDismissed && (
+      {/* Barra discreta fixa indicando modo offline ou botão flutuante minimizado */}
+      {!isOnline && !isBannerMinimized && (
         <div className="fixed bottom-14 md:bottom-4 left-3 right-3 sm:left-auto sm:right-4 sm:max-w-sm z-[9990] pointer-events-auto animate-slide-up">
           <div className="flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-2xl bg-amber-600 text-white shadow-xl border border-amber-400/40 backdrop-blur-md">
             <div className="flex items-center gap-2.5 min-w-0">
@@ -56,14 +56,27 @@ export const OfflineNotice: React.FC = () => {
             </div>
             <button
               type="button"
-              onClick={() => setBannerDismissed(true)}
-              className="p-1 rounded-lg hover:bg-white/15 text-white/85 cursor-pointer shrink-0"
-              aria-label="Ocultar aviso offline"
+              onClick={() => setIsBannerMinimized(true)}
+              className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white cursor-pointer shrink-0 transition-colors"
+              aria-label="Minimizar aviso offline"
+              title="Minimizar"
             >
-              <X size={14} />
+              <Minimize2 size={14} />
             </button>
           </div>
         </div>
+      )}
+
+      {!isOnline && isBannerMinimized && (
+        <button
+          type="button"
+          onClick={() => setIsBannerMinimized(false)}
+          className="fixed bottom-14 md:bottom-4 right-3 sm:right-4 z-[9990] w-11 h-11 rounded-2xl bg-amber-600 hover:bg-amber-700 text-white shadow-xl border border-amber-400/50 backdrop-blur-md flex items-center justify-center pointer-events-auto cursor-pointer active:scale-95 transition-all animate-scale-up"
+          aria-label="Expandir aviso de modo offline"
+          title="Sem Internet (Modo Offline) — Toque para expandir"
+        >
+          <WifiOff size={18} />
+        </button>
       )}
 
       {/* Aviso breve quando a conexão voltar */}
