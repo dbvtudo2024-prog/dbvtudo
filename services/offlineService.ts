@@ -798,6 +798,17 @@ export async function downloadAllOfflinePack(
 
   checkAbort();
 
+  // Garante cópia de backup da página inicial do App Shell para abertura offline imediata
+  try {
+    if (typeof window !== 'undefined' && 'caches' in window) {
+      const shellCache = await window.caches.open('dbv-app-shell-v1');
+      const indexRes = await fetch('/index.html', { cache: 'reload', signal });
+      if (indexRes && indexRes.ok) {
+        await shellCache.put('/index.html', indexRes.clone());
+      }
+    }
+  } catch {}
+
   await saveOfflineDataset('offline_pack_meta', {
     lastFullSyncAt: Date.now()
   });

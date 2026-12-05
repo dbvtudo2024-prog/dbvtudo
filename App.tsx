@@ -679,12 +679,11 @@ const App: React.FC = () => {
         if ((serverVersion && storedTime && serverVersion > storedTime) || (serverVersionName && serverVersionName !== APP_VERSION)) {
           setUpdateCheckMessage(`Nova versão v${serverVersionName || data?.versionName || ''} encontrada! Atualizando...`);
           try {
-            if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
-              navigator.serviceWorker.controller.postMessage({ type: 'SKIP_WAITING' });
-            }
-            if ('caches' in window && window.caches) {
-              const keys = await window.caches.keys();
-              await Promise.all(keys.map((k) => window.caches.delete(k)));
+            if ('serviceWorker' in navigator) {
+              const reg = await navigator.serviceWorker.getRegistration();
+              await reg?.update().catch(() => {});
+              reg?.waiting?.postMessage({ type: 'SKIP_WAITING' });
+              navigator.serviceWorker.controller?.postMessage({ type: 'SKIP_WAITING' });
             }
           } catch {}
           setTimeout(() => {
@@ -1680,18 +1679,13 @@ const App: React.FC = () => {
               return;
             }
             setIsCheckingUpdate(true);
-            setUpdateCheckMessage('Limpando dados antigos e atualizando...');
+            setUpdateCheckMessage('Verificando e aplicando atualização...');
             try {
-              if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
-                navigator.serviceWorker.controller.postMessage({ type: 'SKIP_WAITING' });
-              }
-              if ('caches' in window && window.caches) {
-                const keys = await window.caches.keys();
-                await Promise.all(
-                  keys
-                    .filter((k) => k !== 'dbv-offline-images-v1')
-                    .map((k) => window.caches.delete(k))
-                );
+              if ('serviceWorker' in navigator) {
+                const reg = await navigator.serviceWorker.getRegistration();
+                await reg?.update().catch(() => {});
+                reg?.waiting?.postMessage({ type: 'SKIP_WAITING' });
+                navigator.serviceWorker.controller?.postMessage({ type: 'SKIP_WAITING' });
               }
             } catch {}
             setTimeout(() => {

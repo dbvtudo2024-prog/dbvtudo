@@ -52,12 +52,28 @@ export default defineConfig({
       },
       workbox: {
         maximumFileSizeToCacheInBytes: 15 * 1024 * 1024,
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2,webp}'],
-        globIgnores: ['**/assets/aistudio/**', 'sw-notifications.js'],
+        globPatterns: ['index.html', 'assets/*.{js,css}'],
+        globIgnores: ['**/assets/aistudio/**', '**/assets/especialidades_descontinuadas/**'],
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api\//, /version\.json/],
         importScripts: ['/sw-notifications.js'],
         runtimeCaching: [
+          {
+            urlPattern: ({ url }) =>
+              url.origin === self.location.origin &&
+              /^\/(trunfos|libras|knots|knots3d|assets\/especialidades_descontinuadas)\//i.test(url.pathname),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'dbv-offline-images-v1',
+              expiration: {
+                maxEntries: 500,
+                maxAgeSeconds: 60 * 60 * 24 * 180
+              },
+              cacheableResponse: {
+                statuses: [0, 200]
+              }
+            }
+          },
           {
             urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
             handler: 'CacheFirst',

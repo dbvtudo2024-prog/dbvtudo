@@ -395,20 +395,32 @@ function playUpdateNotificationChime() {
         saveLocalUserSpecialties(currentSpecialties, userEmail);
       }
 
-      // Notifica o Service Worker para ativar imediatamente
-      if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
-        navigator.serviceWorker.controller.postMessage({ type: 'SKIP_WAITING' });
+      // Atualiza o Service Worker e ativa o novo worker sem apagar caches essenciais do Workbox/Offline
+      if ('serviceWorker' in navigator) {
+        const reg = await navigator.serviceWorker.getRegistration();
+        if (reg) {
+          await reg.update().catch(() => {});
+          if (reg.waiting) {
+            reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+          }
+        }
+        if (navigator.serviceWorker.controller) {
+          navigator.serviceWorker.controller.postMessage({ type: 'SKIP_WAITING' });
+        }
       }
 
-      // Limpa caches
       if ('caches' in window && window.caches && window.caches.keys) {
         const names = await window.caches.keys();
-        await Promise.all(names.map(name => window.caches.delete(name)));
+        const shouldKeep = (name: string) =>
+          name.startsWith('workbox-precache') ||
+          name.startsWith('dbv-') ||
+          name.startsWith('google-fonts');
+        await Promise.all(names.filter((n) => !shouldKeep(n)).map((name) => window.caches.delete(name)));
       }
     } catch {
       // Ignora erro
     }
-    // Força recarregamento da página do servidor
+    // Recarrega para aplicar a nova versão
     window.location.reload();
   };
 
@@ -561,7 +573,7 @@ function playUpdateNotificationChime() {
                     </span>
                   </div>
                   <p className="text-[11px] text-slate-300 mt-0.5 leading-snug">
-                    Faixa temática oficial no fundo dos certificados, marca d'água de autenticidade e melhorias visuais.
+                    Funcionamento offline (PWA), pacote para baixar em Ajustes e avisos automáticos quando estiver sem internet.
                   </p>
                 </div>
               </div>
