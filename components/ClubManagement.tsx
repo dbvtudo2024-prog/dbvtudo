@@ -63,6 +63,7 @@ import ClubQuiz from './ClubQuiz';
 import LiveSpecialtyExam from './LiveSpecialtyExam';
 import UnitCornerCamping from './UnitCornerCamping';
 import FieldManualTools from './FieldManualTools';
+import CurvedMobileDock from './CurvedMobileDock';
 import { DESBRAVA_MAIS_OFFICIAL_MATERIALS, DESBRAVA_MAIS_CHECKLIST } from '../services/desbravaMaisOfficialData';
 import { RETIRED_CATEGORY_ID, RETIRED_CATEGORY_NAME, DISCONTINUED_SPECIALTIES, isDiscontinuedSpecialty } from '../services/discontinuedSpecialties';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
@@ -16674,19 +16675,19 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsFloatingMenuOpenInNewArea(false)}
-                  className="pointer-events-auto mb-1.5 w-8 h-7 rounded-full glassy-header-btn text-slate-600 dark:text-slate-200 flex items-center justify-center active:scale-90 transition-all cursor-pointer"
+                  className="pointer-events-auto mb-3 w-8 h-7 rounded-full glassy-header-btn text-slate-600 dark:text-slate-200 flex items-center justify-center active:scale-90 transition-all cursor-pointer"
                   title="Ocultar menu flutuante"
                   aria-label="Ocultar menu flutuante"
                 >
                   <ChevronDown size={15} strokeWidth={2.5} />
                 </button>
               )}
-              <div className="glassy-mobile-dock h-[68px] landscape:h-12 w-full max-w-[368px] landscape:max-w-[320px] rounded-[26px] p-1.5 landscape:p-1 flex items-center gap-1.5 pointer-events-auto relative">
+              <CurvedMobileDock isGlassyNav={true}>
                 {/* Aba Desbravadores */}
                 <button
                   type="button"
                   onClick={() => handleMinistryButtonClick(ClubType.PATHFINDER)}
-                  className={`relative overflow-hidden flex-1 h-full rounded-[20px] text-[11px] landscape:text-[10px] font-black uppercase tracking-widest transition-all flex items-center justify-center gap-1.5 group cursor-pointer ${
+                  className={`relative z-10 overflow-hidden flex-1 h-full rounded-[20px] text-[11px] landscape:text-[10px] font-black uppercase tracking-widest transition-all flex items-center justify-center gap-1.5 group cursor-pointer ${
                     isDbvActive
                       ? 'bg-white text-slate-900 shadow-[0_6px_18px_rgba(15,23,42,0.16)]'
                       : 'text-slate-700 dark:text-slate-100 hover:bg-white/25 dark:hover:bg-white/10'
@@ -16705,17 +16706,17 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                   )}
                 </button>
 
-                {/* Centro: Início acima (pouco maior) e Ajustes abaixo (menor) */}
-                <div className="flex flex-col landscape:flex-row items-center justify-center gap-[3px] landscape:gap-1 shrink-0">
+                {/* Centro: Início acima (encaixado na curva superior) e Ajustes abaixo (menor) */}
+                <div className="relative z-10 flex flex-col landscape:flex-row items-center justify-end landscape:justify-center gap-[4px] landscape:gap-1 shrink-0">
                   {/* Botão Superior Início */}
                   <button
                     type="button"
                     onClick={onBack}
                     title="Voltar ao Início"
                     aria-label="Ir para Início"
-                    className="w-11 h-[32px] landscape:w-8 landscape:h-8 flex-shrink-0 rounded-[14px] landscape:rounded-[12px] glassy-nav-pill flex items-center justify-center text-slate-700 dark:text-white active:scale-90 transition-all cursor-pointer"
+                    className="-mt-[11px] landscape:mt-0 w-[50px] h-[38px] landscape:w-9 landscape:h-9 flex-shrink-0 rounded-[18px] landscape:rounded-[12px] glassy-nav-pill flex items-center justify-center text-slate-700 dark:text-white active:scale-90 transition-all cursor-pointer"
                   >
-                    <HomeIcon size={17} strokeWidth={2.3} className="landscape:w-4 landscape:h-4" />
+                    <HomeIcon size={20} strokeWidth={2.3} className="landscape:w-4 landscape:h-4" />
                   </button>
 
                   {/* Botão Inferior Ajustes (menor) */}
@@ -16744,7 +16745,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                 <button
                   type="button"
                   onClick={() => handleMinistryButtonClick(ClubType.ADVENTURER)}
-                  className={`relative overflow-hidden flex-1 h-full rounded-[20px] text-[11px] landscape:text-[10px] font-black uppercase tracking-widest transition-all flex items-center justify-center gap-1.5 group cursor-pointer ${
+                  className={`relative z-10 overflow-hidden flex-1 h-full rounded-[20px] text-[11px] landscape:text-[10px] font-black uppercase tracking-widest transition-all flex items-center justify-center gap-1.5 group cursor-pointer ${
                     isAvtActive
                       ? 'bg-white text-slate-900 shadow-[0_6px_18px_rgba(15,23,42,0.16)]'
                       : 'text-slate-700 dark:text-slate-100 hover:bg-white/25 dark:hover:bg-white/10'
@@ -16762,7 +16763,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                     <span className="absolute bottom-1 left-1/2 -translate-x-1/2 w-6 h-[3px] rounded-full bg-[#800000]" aria-hidden="true" />
                   )}
                 </button>
-              </div>
+              </CurvedMobileDock>
             </div>
           ) : (
             <div className="absolute bottom-2 sm:bottom-3 landscape:bottom-1 left-0 right-0 px-4 landscape:px-4 flex flex-col items-center z-50 pointer-events-none md:hidden">
@@ -16770,17 +16771,17 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsFloatingMenuOpenInNewArea(false)}
-                  className="pointer-events-auto mb-1 w-7 h-7 rounded-full bg-white/80 dark:bg-slate-800/80 backdrop-blur-sm shadow-sm border border-slate-200/60 dark:border-slate-700/60 text-slate-400 dark:text-slate-400 flex items-center justify-center active:scale-90 transition-all cursor-pointer"
+                  className="pointer-events-auto mb-3 w-7 h-7 rounded-full bg-white/80 dark:bg-slate-800/80 backdrop-blur-sm shadow-sm border border-slate-200/60 dark:border-slate-700/60 text-slate-400 dark:text-slate-400 flex items-center justify-center active:scale-90 transition-all cursor-pointer"
                   title="Ocultar menu flutuante"
                   aria-label="Ocultar menu flutuante"
                 >
                   <ChevronDown size={15} strokeWidth={2.5} />
                 </button>
               )}
-              <div className="bg-white/95 dark:bg-slate-800/95 backdrop-blur-md h-[68px] landscape:h-12 w-full max-w-[364px] landscape:max-w-[310px] rounded-full shadow-2xl flex p-1.5 landscape:p-1.5 items-center border border-white dark:border-slate-700 space-x-1.5 pointer-events-auto">
+              <CurvedMobileDock isGlassyNav={false}>
                 <button 
                   onClick={() => handleMinistryButtonClick(ClubType.PATHFINDER)} 
-                  className={`relative overflow-hidden flex-1 h-full rounded-full text-[11px] landscape:text-[10px] font-black uppercase tracking-widest transition-all flex items-center justify-center group ${isDbvActive ? 'bg-[#dc371b] text-white shadow-lg' : 'text-slate-500 dark:text-slate-300 hover:text-slate-800 dark:hover:text-white'}`}
+                  className={`relative z-10 overflow-hidden flex-1 h-full rounded-full text-[11px] landscape:text-[10px] font-black uppercase tracking-widest transition-all flex items-center justify-center group ${isDbvActive ? 'bg-[#dc371b] text-white shadow-lg' : 'text-slate-500 dark:text-slate-300 hover:text-slate-800 dark:hover:text-white'}`}
                 >
                   <div className={`absolute -left-1 -bottom-1.5 pointer-events-none select-none grayscale transition-transform duration-500 group-hover:scale-110 ${isDbvActive ? 'opacity-25' : 'opacity-15 dark:opacity-15'}`}>
                     <img 
@@ -16791,9 +16792,14 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                   </div>
                   <span className="relative z-10">DBV</span>
                 </button>
-                <div className="flex flex-col landscape:flex-row items-center justify-center gap-[3px] landscape:gap-1 shrink-0">
-                  <button onClick={onBack} title="Início" aria-label="Início" className="w-11 h-[32px] landscape:w-8 landscape:h-8 flex-shrink-0 rounded-full bg-slate-50 dark:bg-slate-700 flex items-center justify-center text-slate-500 dark:text-slate-300 active:scale-90 transition-all">
-                    <HomeIcon size={17} className="landscape:w-4 landscape:h-4" />
+                <div className="relative z-10 flex flex-col landscape:flex-row items-center justify-end landscape:justify-center gap-[4px] landscape:gap-1 shrink-0">
+                  <button
+                    onClick={onBack}
+                    title="Início"
+                    aria-label="Início"
+                    className="-mt-[11px] landscape:mt-0 w-[50px] h-[38px] landscape:w-9 landscape:h-9 flex-shrink-0 rounded-full bg-slate-100 dark:bg-slate-700 border border-slate-200/80 dark:border-slate-600/80 shadow-sm flex items-center justify-center text-slate-600 dark:text-slate-200 hover:bg-slate-200/80 dark:hover:bg-slate-600 active:scale-90 transition-all cursor-pointer"
+                  >
+                    <HomeIcon size={20} strokeWidth={2.2} className="landscape:w-4 landscape:h-4" />
                   </button>
                   <button
                     type="button"
@@ -16809,7 +16815,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                     className={`w-8 h-[21px] landscape:w-7 landscape:h-7 flex-shrink-0 rounded-full flex items-center justify-center active:scale-90 transition-all ${
                       isSettingsActive
                         ? 'bg-indigo-600 text-white shadow-md'
-                        : 'bg-slate-50 dark:bg-slate-700 text-slate-500 dark:text-slate-300'
+                        : 'bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-300'
                     }`}
                   >
                     <Settings size={12} className="landscape:w-3.5 landscape:h-3.5" />
@@ -16817,7 +16823,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                 </div>
                 <button 
                   onClick={() => handleMinistryButtonClick(ClubType.ADVENTURER)} 
-                  className={`relative overflow-hidden flex-1 h-full rounded-full text-[11px] landscape:text-[10px] font-black uppercase tracking-widest transition-all flex items-center justify-center group ${isAvtActive ? 'bg-[#800000] text-white shadow-lg' : 'text-slate-500 dark:text-slate-300 hover:text-slate-800 dark:hover:text-white'}`}
+                  className={`relative z-10 overflow-hidden flex-1 h-full rounded-full text-[11px] landscape:text-[10px] font-black uppercase tracking-widest transition-all flex items-center justify-center group ${isAvtActive ? 'bg-[#800000] text-white shadow-lg' : 'text-slate-500 dark:text-slate-300 hover:text-slate-800 dark:hover:text-white'}`}
                 >
                   <div className={`absolute -right-1 -bottom-1.5 pointer-events-none select-none grayscale transition-transform duration-500 group-hover:scale-110 ${isAvtActive ? 'opacity-25' : 'opacity-15 dark:opacity-15'}`}>
                     <img 
@@ -16828,7 +16834,7 @@ const ClubManagement: React.FC<ClubManagementProps> = ({
                   </div>
                   <span className="relative z-10">AVT</span>
                 </button>
-              </div>
+              </CurvedMobileDock>
             </div>
           );
         })()
